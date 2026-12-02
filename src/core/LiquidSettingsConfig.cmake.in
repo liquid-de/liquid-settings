@@ -1,0 +1,8 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(Qt6 COMPONENTS Widgets DBus)
+find_dependency(KF6CoreAddons)
+
+include("${CMAKE_CURRENT_LIST_DIR}/LiquidSettingsTargets.cmake")
+# Plugins go here: ${KDE_INSTALL_PLUGINDIR}/liquidsettings

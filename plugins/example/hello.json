@@ -1,0 +1,20 @@
+{
+    "KPlugin": {
+        "Id": "hello",
+        "Name": "Hello",
+        "Description": "Example Liquid Settings pane loaded from a plugin",
+        "Icon": "face-smile",
+        "License": "GPL-3.0-or-later"
+    },
+    "LiquidSettings": {
+        "Id": "hello",
+        "Icon": "face-smile",
+        "Tint": "#ff9500",
+        "Category": "Other",
+        "Order": 0,
+        "Keywords": ["Example", "Plugin", "Greeting"],
+        "SubPages": [
+            { "Id": "details", "Name": "Details", "Icon": "help-about", "Tint": "#8e8e93", "Keywords": ["More"] }
+        ]
+    }
+}
