@@ -131,6 +131,19 @@ public:
         refreshTimer();
     }
 
+    // "update": the same as clicking Update Now (the Liquid Shell top bar's Update Now opens
+    // this page with it). Does nothing while checking or installing, or with nothing to install.
+    bool runAction(const QString &action) override
+    {
+        if (action != QLatin1String("update")) {
+            return false;
+        }
+        if (m_update->isEnabled()) {
+            install();
+        }
+        return true;
+    }
+
 private:
     struct Package {
         QString name;

@@ -91,6 +91,14 @@ public:
     // Called each time the page is shown (refresh live state cheaply here).
     virtual void activated() {}
 
+    // Runs a named action (`liquid-settings <page> --action <name>`), e.g. "update" on
+    // general/software-update. Returns false when the page has no such action.
+    virtual bool runAction(const QString &action)
+    {
+        Q_UNUSED(action);
+        return false;
+    }
+
 Q_SIGNALS:
     void titleChanged(const QString &title);
     void navigateRequested(const QString &path);

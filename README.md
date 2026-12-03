@@ -74,6 +74,7 @@ liquid-settings appearance       # a page…
 liquid-settings general/about    # …or a sub-page
 liquid-settings --list           # every page and sub-page id
 liquid-settings --search dock    # open with a search
+liquid-settings general/software-update --action update   # open and start installing updates
 ```
 
 Only one window ever runs. Launching again with a page id switches the existing window to that

@@ -1,4 +1,5 @@
 #include "mainwindow.h"
+#include "page.h"
 #include "registry.h"
 
 #include <KAboutData>
@@ -22,10 +23,11 @@ namespace
 struct Cli {
     QCommandLineOption list{QStringLiteral("list"), i18n("List the available pages and exit.")};
     QCommandLineOption search{QStringLiteral("search"), i18n("Start with this search."), QStringLiteral("text")};
+    QCommandLineOption action{QStringLiteral("action"), i18n("Run an action on the page, e.g. update on general/software-update."), QStringLiteral("name")};
 
     void addTo(QCommandLineParser &p) const
     {
-        p.addOptions({list, search});
+        p.addOptions({list, search, action});
         p.addPositionalArgument(QStringLiteral("page"), i18n("Page to open, e.g. appearance or general/about"), QStringLiteral("[page]"));
     }
 };
@@ -35,6 +37,11 @@ void apply(MainWindow *w, const QCommandLineParser &p, const Cli &cli)
     const QString page = p.positionalArguments().value(0);
     if (!page.isEmpty() && !w->navigate(page)) {
         std::fprintf(stderr, "liquid-settings: no page \"%s\" (see --list)\n", qPrintable(page));
+    } else if (p.isSet(cli.action)) {
+        SettingsPage *current = w->currentPage();
+        if (!current || !current->runAction(p.value(cli.action))) {
+            std::fprintf(stderr, "liquid-settings: no action \"%s\" on \"%s\"\n", qPrintable(p.value(cli.action)), qPrintable(w->currentPath()));
+        }
     }
     if (p.isSet(cli.search)) {
         w->setSearchText(p.value(cli.search));
