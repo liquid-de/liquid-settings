@@ -235,6 +235,7 @@ Not in this version yet:
 - **Wi-Fi**: hotspot, hidden networks, enterprise (802.1X) sign-in inside the app
 - **Liquid Dock**: icon size, magnification and position. The dock doesn't read these settings
   yet, so they need support in liquid-shell first.
+- **Icons**: fix the icons for the apps and use an icon library in example.
 
 ## License
 
