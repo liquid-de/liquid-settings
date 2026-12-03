@@ -13,12 +13,8 @@ UpdateRunner::UpdateRunner(QObject *parent)
 
 QString UpdateRunner::aurHelper()
 {
-    for (const QString &h : {QStringLiteral("paru"), QStringLiteral("yay")}) {
-        if (!QStandardPaths::findExecutable(h).isEmpty()) {
-            return h;
-        }
-    }
-    return {};
+    const QString yay = QStringLiteral("yay");
+    return QStandardPaths::findExecutable(yay).isEmpty() ? QString() : yay;
 }
 
 QStringList UpdateRunner::command(Source source, const QString &aurHelper)
@@ -31,15 +27,9 @@ QStringList UpdateRunner::command(Source source, const QString &aurHelper)
     case Source::Aur: {
         // The helper builds as you and asks pkexec (polkit) instead of sudo to install,
         // since sudo would need a terminal for the password.
-        QStringList c{aurHelper, QStringLiteral("-Sua"), QStringLiteral("--noconfirm"), QStringLiteral("--color"), QStringLiteral("never"),
-                      QStringLiteral("--sudo"), QStringLiteral("pkexec")};
-        if (aurHelper == QLatin1String("paru")) {
-            c << QStringLiteral("--skipreview");
-        } else {
-            c << QStringLiteral("--answerclean") << QStringLiteral("None") << QStringLiteral("--answerdiff") << QStringLiteral("None")
-              << QStringLiteral("--answeredit") << QStringLiteral("None");
-        }
-        return c;
+        return {aurHelper, QStringLiteral("-Sua"), QStringLiteral("--noconfirm"), QStringLiteral("--color"), QStringLiteral("never"),
+                QStringLiteral("--sudo"), QStringLiteral("pkexec"), QStringLiteral("--answerclean"), QStringLiteral("None"),
+                QStringLiteral("--answerdiff"), QStringLiteral("None"), QStringLiteral("--answeredit"), QStringLiteral("None")};
     }
     case Source::Flatpak:
         return {QStringLiteral("flatpak"), QStringLiteral("update"), QStringLiteral("-y"), QStringLiteral("--noninteractive")};

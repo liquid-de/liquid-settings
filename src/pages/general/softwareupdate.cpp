@@ -86,7 +86,7 @@ public:
             addFootnote(i18n("Install arch-update (or cachy-update on CachyOS) to check for and install updates here."));
         } else {
             addFootnote(i18n("Update Now asks for your password through the system's authentication dialog. AUR packages are built with %1.",
-                             UpdateRunner::aurHelper().isEmpty() ? i18n("an AUR helper (none installed)") : UpdateRunner::aurHelper()));
+                             UpdateRunner::aurHelper().isEmpty() ? i18n("yay (not installed)") : UpdateRunner::aurHelper()));
         }
         addStretch();
 

@@ -31,7 +31,7 @@ that anyone can ship.
 Pages hide themselves when there is nothing to set (no Wi-Fi hardware, no trackpad, Liquid Shell
 not installed).
 
-Software Update runs `pkexec pacman -Syu`, then the AUR helper (paru or yay, with
+Software Update runs `pkexec pacman -Syu`, then `yay` (with
 `--sudo pkexec`), then `flatpak update`, and updates arch-update's state files afterwards just as
 arch-update does, so the tray and the Liquid Shell top bar agree. "Update in Terminal" still
 runs the full interactive arch-update (news, orphans, pacnew files, services to restart).

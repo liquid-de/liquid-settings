@@ -7,7 +7,7 @@
 #include <QStringList>
 
 // Installs the updates arch-update found, without a terminal, the same way arch-update's own
-// update step does: repo packages (pacman -Syu), then AUR (paru/yay -Sua), then Flatpak.
+// update step does: repo packages (pacman -Syu), then AUR (yay -Sua), then Flatpak.
 // Root steps go through pkexec, so polkit asks for the password; the app never sees it.
 // Every output line is parsed into per-package states so the page can show progress.
 class UpdateRunner : public QObject
@@ -26,7 +26,7 @@ public:
     bool isRunning() const { return m_running; }
     State state(const QString &name) const { return m_states.value(name, State::Pending); }
 
-    // The AUR helper arch-update would use: paru, then yay, or empty.
+    // The AUR helper: yay if it's installed, or empty.
     static QString aurHelper();
     // The program and arguments for one stage (public for the tests).
     static QStringList command(Source source, const QString &aurHelper);
