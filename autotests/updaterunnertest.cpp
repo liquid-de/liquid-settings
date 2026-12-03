@@ -62,6 +62,41 @@ private Q_SLOTS:
         QCOMPARE(finished.first().at(1).toBool(), false);
     }
 
+    // A mirror that has the new library but not yet the rebuilt program using it.
+    void brokenDependency()
+    {
+        UpdateRunner r;
+        const QStringList pkgs{QStringLiteral("libfilezilla"), QStringLiteral("expat"), QStringLiteral("guile")};
+        r.beginStage(Source::Repo, pkgs);
+        QSignalSpy problems(&r, &UpdateRunner::problemFound);
+        for (const char *l : {":: Synchronizing package databases...", ":: Starting full system upgrade...", "resolving dependencies...",
+                              "looking for conflicting packages...",
+                              "error: failed to prepare transaction (could not satisfy dependencies)",
+                              ":: installing libfilezilla (1:0.60.0-1) breaks dependency 'libfilezilla.so=61-64' required by filezilla"}) {
+            r.feed(QString::fromUtf8(l));
+        }
+        QSignalSpy finished(&r, &UpdateRunner::finished);
+        r.endStage(1);
+        QCOMPARE(problems.size(), 1);
+        QCOMPARE(problems.first().at(0).toString(), QStringLiteral("libfilezilla"));
+        QVERIFY(r.problem(QStringLiteral("libfilezilla")).contains(QStringLiteral("filezilla")));
+        QCOMPARE(r.state(QStringLiteral("libfilezilla")), State::Failed);
+        QCOMPARE(r.state(QStringLiteral("expat")), State::NotInstalled);
+        QCOMPARE(r.state(QStringLiteral("guile")), State::NotInstalled);
+    }
+
+    void fileConflict()
+    {
+        UpdateRunner r;
+        r.beginStage(Source::Repo, {QStringLiteral("a"), QStringLiteral("b")});
+        r.feed(QStringLiteral("error: failed to commit transaction (conflicting files)"));
+        r.feed(QStringLiteral("a: /usr/bin/a-tool exists in filesystem"));
+        r.endStage(1);
+        QCOMPARE(r.state(QStringLiteral("a")), State::Failed);
+        QCOMPARE(r.state(QStringLiteral("b")), State::NotInstalled);
+        QVERIFY(r.problem(QStringLiteral("a")).contains(QStringLiteral("/usr/bin/a-tool")));
+    }
+
     void passwordDismissed()
     {
         UpdateRunner r;

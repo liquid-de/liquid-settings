@@ -44,6 +44,8 @@ void UpdateRunner::start(const QHash<Source, QStringList> &packages)
     }
     m_queue.clear();
     m_states.clear();
+    m_problems.clear();
+    m_explanation.clear();
     m_allOk = true;
     m_cancelled = false;
     m_lastError.clear();
@@ -192,6 +194,44 @@ void UpdateRunner::feed(const QString &raw)
         }
         return;
     }
+    // pacman's details after "error: failed to prepare/commit transaction".
+    static const QRegularExpression breaks(QStringLiteral("^:: installing (\\S+) \\(([^)]*)\\) breaks dependency '([^']+)' required by (\\S+)"));
+    static const QRegularExpression unsatisfied(QStringLiteral("^:: unable to satisfy dependency '([^']+)' required by (\\S+)"));
+    static const QRegularExpression conflict(QStringLiteral("^:: (\\S+) and (\\S+) are in conflict"));
+    static const QRegularExpression exists(QStringLiteral("^(\\S+): (/\\S*) exists in filesystem"));
+    if (const auto m = breaks.match(line); m.hasMatch()) {
+        const QString pkg = m.captured(1);
+        const QString user = m.captured(4);
+        addProblem(pkg, i18n("Would break %1, which still needs the older version", user));
+        if (m_explanation.isEmpty()) {
+            m_explanation = i18n("%1 %2 would break %3, which still needs the older version, so nothing was installed. "
+                                 "This usually clears up once the repository publishes the matching %3 update; check again later.",
+                                 pkg, m.captured(2), user);
+        }
+        return;
+    }
+    if (const auto m = unsatisfied.match(line); m.hasMatch()) {
+        addProblem(m.captured(2), i18n("Needs %1, which isn't available", m.captured(1)));
+        if (m_explanation.isEmpty()) {
+            m_explanation = i18n("%1 needs %2, which isn't available yet, so nothing was installed. Check again later.", m.captured(2), m.captured(1));
+        }
+        return;
+    }
+    if (const auto m = conflict.match(line); m.hasMatch()) {
+        addProblem(m.captured(1), i18n("Conflicts with %1", m.captured(2)));
+        addProblem(m.captured(2), i18n("Conflicts with %1", m.captured(1)));
+        if (m_explanation.isEmpty()) {
+            m_explanation = i18n("%1 and %2 conflict and one has to be removed. Use Update in Terminal to choose.", m.captured(1), m.captured(2));
+        }
+        return;
+    }
+    if (const auto m = exists.match(line); m.hasMatch()) {
+        addProblem(m.captured(1), i18n("%1 already exists", m.captured(2)));
+        if (m_explanation.isEmpty()) {
+            m_explanation = i18n("%1 would overwrite %2, which another program put there, so nothing was installed.", m.captured(1), m.captured(2));
+        }
+        return;
+    }
     if (line.startsWith(QLatin1String("error:")) || line.startsWith(QLatin1String("==> ERROR:")) || line.startsWith(QLatin1String("-> "))) {
         m_lastError = line.section(QLatin1Char(':'), 1).trimmed();
         if (line.startsWith(QLatin1String("-> "))) {
@@ -227,15 +267,29 @@ void UpdateRunner::endStage(int exitCode)
         }
     }
     const bool ok = exitCode == 0;
+    // Refused before installing anything: only the packages pacman named are at fault.
+    bool anyInstalled = false;
     for (const QString &p : std::as_const(m_stagePackages)) {
-        if (state(p) != State::Done) {
-            set(p, ok ? State::Done : State::Failed);
+        anyInstalled |= state(p) == State::Installing || state(p) == State::Done;
+    }
+    for (const QString &p : std::as_const(m_stagePackages)) {
+        if (state(p) == State::Done) {
+            continue;
+        }
+        if (ok) {
+            set(p, State::Done);
+        } else if (!anyInstalled && !m_problems.isEmpty() && !m_problems.contains(p)) {
+            set(p, State::NotInstalled);
+        } else {
+            set(p, State::Failed);
         }
     }
     m_installing.clear();
     if (!ok) {
         m_allOk = false;
-        if (m_lastError.isEmpty()) {
+        if (!m_explanation.isEmpty()) {
+            m_lastError = m_explanation;
+        } else if (m_lastError.isEmpty()) {
             m_lastError = i18n("The update stopped with an error (exit code %1).", exitCode);
         }
         if (m_source == Source::Repo) {
@@ -249,6 +303,14 @@ void UpdateRunner::endStage(int exitCode)
         }
     }
     Q_EMIT stageFinished(m_source, ok);
+}
+
+void UpdateRunner::addProblem(const QString &name, const QString &text)
+{
+    if (!m_problems.contains(name)) {
+        m_problems.insert(name, text);
+        Q_EMIT problemFound(name, text);
+    }
 }
 
 void UpdateRunner::set(const QString &name, State s)

@@ -16,7 +16,8 @@ class UpdateRunner : public QObject
 public:
     enum class Source { Repo, Aur, Flatpak };
     Q_ENUM(Source)
-    enum class State { Pending, Waiting, Downloading, Downloaded, Building, Installing, Done, Failed };
+    // NotInstalled: the transaction was refused before anything changed (another package's fault).
+    enum class State { Pending, Waiting, Downloading, Downloaded, Building, Installing, Done, Failed, NotInstalled };
     Q_ENUM(State)
 
     explicit UpdateRunner(QObject *parent = nullptr);
@@ -25,6 +26,8 @@ public:
     void start(const QHash<Source, QStringList> &packages);
     bool isRunning() const { return m_running; }
     State state(const QString &name) const { return m_states.value(name, State::Pending); }
+    // Why pacman refused this package ("Would break filezilla, which needs …"), if it said.
+    QString problem(const QString &name) const { return m_problems.value(name); }
 
     // The AUR helper: yay if it's installed, or empty.
     static QString aurHelper();
@@ -42,11 +45,13 @@ Q_SIGNALS:
     // A stage that succeeded; the page clears arch-update's state file for it.
     void stageFinished(UpdateRunner::Source source, bool ok);
     void message(const QString &text); // "Finishing up…", the last error
+    void problemFound(const QString &name, const QString &text);
     // ok: every stage succeeded. cancelled: the password prompt was dismissed.
     void finished(bool ok, bool cancelled, const QString &error);
 
 private:
     void set(const QString &name, State s);
+    void addProblem(const QString &name, const QString &text);
     void nextStage();
     QString packageFromFile(const QString &file) const;
 
@@ -56,6 +61,9 @@ private:
     QHash<QString, State> m_states;
     QString m_installing; // pacman's current "upgrading x..."
     QString m_lastError;
+    QString m_explanation; // a readable version of pacman's detail lines, for the status line
+    QHash<QString, QString> m_problems;
+    QString m_lastErrorLine; // "failed to commit transaction (conflicting files)" etc.
     bool m_running = false;
     bool m_allOk = true;
     bool m_cancelled = false;

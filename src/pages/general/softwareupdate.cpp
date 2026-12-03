@@ -96,6 +96,11 @@ public:
             }
             updateProgress();
         });
+        connect(m_runner, &UpdateRunner::problemFound, this, [this](const QString &name, const QString &) {
+            if (Row *r = m_rows.value(name)) {
+                r->setSubtitle(subtitle(name));
+            }
+        });
         connect(m_runner, &UpdateRunner::stageStarted, this, [this](Source s) {
             m_message = i18n("Installing %1…", sourceName(s).toLower());
             reloadStatus();
@@ -193,6 +198,21 @@ private:
         return {parts.value(0), versions};
     }
 
+    // "1.0-1 → 1.1-1", plus why pacman refused it when it did.
+    QString subtitle(const QString &name) const
+    {
+        QString versions;
+        for (const auto &list : m_packages) {
+            for (const Package &p : list) {
+                if (p.name == name) {
+                    versions = p.versions;
+                }
+            }
+        }
+        const QString problem = m_runner->problem(name);
+        return problem.isEmpty() ? versions : versions + QStringLiteral(" · ") + problem;
+    }
+
     QWidget *stateWidget(State s) const
     {
         switch (s) {
@@ -212,6 +232,8 @@ private:
             return Controls::status(i18n("Updated"), QColor(52, 199, 89));
         case State::Failed:
             return Controls::status(i18n("Failed"), QColor(255, 59, 48));
+        case State::NotInstalled:
+            return Controls::status(i18n("Not installed"), QColor(142, 142, 147));
         }
         return nullptr;
     }
@@ -277,7 +299,7 @@ private:
         } else if (!m_result.isEmpty()) {
             icon = QStringLiteral("dialog-warning");
             tint = QColor(255, 59, 48);
-            m_status->setText(i18n("Some updates couldn't be installed"));
+            m_status->setText(m_installed.isEmpty() ? i18n("The updates couldn't be installed") : i18n("Some updates couldn't be installed"));
             m_status->setSubtitle(m_result);
         } else if (reboot) {
             icon = QStringLiteral("system-reboot");
@@ -347,7 +369,7 @@ private:
             Card *card = m_card[s];
             card->clear();
             for (const Package &p : std::as_const(m_packages[s])) {
-                Row *r = card->addRow(p.name, stateWidget(m_runner->state(p.name)), p.versions);
+                Row *r = card->addRow(p.name, stateWidget(m_runner->state(p.name)), subtitle(p.name));
                 m_rows.insert(p.name, r);
             }
             card->setVisible(!m_packages[s].isEmpty());
