@@ -1,4 +1,5 @@
 #include "binding.h"
+#include "fontconfigfile.h"
 #include "controls.h"
 #include "registry.h"
 #include "system.h"
@@ -10,6 +11,8 @@
 #include <KPluginMetaData>
 #include <KSharedConfig>
 
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QDir>
 #include <QFile>
 #include <QFontDatabase>
@@ -364,6 +367,53 @@ public:
         connect(family, &QComboBox::activated, this, applyFont);
         connect(size, &Slider::released, this, applyFont);
 
+        // --- Font rendering: kdeglobals Xft* keys for Qt/KDE and the fontconfig file for
+        // everything else, like KDE's Fonts settings.
+        Card *rendering = addCard(i18n("Font Rendering"), i18n("Apps pick up the change when they start again."));
+        const auto refreshFonts = []() {
+            QDBusConnection::sessionBus().send(
+                QDBusMessage::createSignal(QStringLiteral("/KDEPlatformTheme"), QStringLiteral("org.kde.KDEPlatformTheme"), QStringLiteral("refreshFonts")));
+            Sys::notifyGlobalSettings(Sys::FontChanged);
+        };
+        auto *antialias = rendering->addSwitch(i18n("Smooth text edges (anti-aliasing)"));
+        const Cfg aaCfg{QStringLiteral("kdeglobals"), QStringLiteral("General"), QStringLiteral("XftAntialias"), true};
+        antialias->setCheckedSilently(aaCfg.read().toBool());
+        auto *hinting = rendering->addPopup(i18n("Hinting"), i18n("Fits letters to the pixel grid: sharper, but less true to the font"));
+        hinting->addItem(i18n("None"), QStringLiteral("hintnone"));
+        hinting->addItem(i18n("Slight"), QStringLiteral("hintslight"));
+        hinting->addItem(i18n("Medium"), QStringLiteral("hintmedium"));
+        hinting->addItem(i18n("Full"), QStringLiteral("hintfull"));
+        const Cfg hintCfg{QStringLiteral("kdeglobals"), QStringLiteral("General"), QStringLiteral("XftHintStyle"), QStringLiteral("hintslight")};
+        hinting->setCurrentData(hintCfg.read());
+        auto *subpixel = rendering->addPopup(i18n("Sub-pixel rendering"), i18n("Match your screen's pixel layout; most are RGB"));
+        subpixel->addItem(i18n("None"), QStringLiteral("none"));
+        subpixel->addItem(QStringLiteral("RGB"), QStringLiteral("rgb"));
+        subpixel->addItem(QStringLiteral("BGR"), QStringLiteral("bgr"));
+        subpixel->addItem(i18n("Vertical RGB"), QStringLiteral("vrgb"));
+        subpixel->addItem(i18n("Vertical BGR"), QStringLiteral("vbgr"));
+        const Cfg rgbaCfg{QStringLiteral("kdeglobals"), QStringLiteral("General"), QStringLiteral("XftSubPixel"), QStringLiteral("none")};
+        subpixel->setCurrentData(rgbaCfg.read());
+        subpixel->setEnabled(antialias->isChecked());
+        connect(antialias, &Switch::toggled, this, [aaCfg, subpixel, refreshFonts](bool on) {
+            aaCfg.write(on);
+            FontConfigFile::update(FontConfigFile::path(), QStringLiteral("antialias"), on);
+            subpixel->setEnabled(on);
+            refreshFonts();
+        });
+        connect(hinting, &QComboBox::activated, this, [hinting, hintCfg, refreshFonts](int i) {
+            const QString style = hinting->itemData(i).toString();
+            hintCfg.write(style);
+            FontConfigFile::update(FontConfigFile::path(), QStringLiteral("hinting"), style != QLatin1String("hintnone"));
+            FontConfigFile::update(FontConfigFile::path(), QStringLiteral("hintstyle"), style);
+            refreshFonts();
+        });
+        connect(subpixel, &QComboBox::activated, this, [subpixel, rgbaCfg, refreshFonts](int i) {
+            const QString rgba = subpixel->itemData(i).toString();
+            rgbaCfg.write(rgba);
+            FontConfigFile::update(FontConfigFile::path(), QStringLiteral("rgba"), rgba);
+            refreshFonts();
+        });
+
         // --- Motion & this app
         Card *motion = addCard(i18n("Motion & Transparency"));
         auto *speed = motion->addSlider(i18n("Animation speed"), 0, 8);
@@ -507,6 +557,6 @@ LIQUID_SETTINGS_PAGE(AppearancePage, [] {
     i.category = Category::Desktop;
     i.order = 0;
     i.keywords = {i18n("Dark mode"), i18n("Light mode"), i18n("Theme"), i18n("Accent color"), i18n("Color scheme"), i18n("Icons"),
-                  i18n("Cursor"), i18n("Pointer"), i18n("Font"), i18n("Monospace"), i18n("Fixed width font"), i18n("Animation"), i18n("Transparency"), i18n("Global theme"), i18n("Style")};
+                  i18n("Cursor"), i18n("Pointer"), i18n("Font"), i18n("Monospace"), i18n("Fixed width font"), i18n("Anti-aliasing"), i18n("Hinting"), i18n("Sub-pixel"), i18n("Font rendering"), i18n("Animation"), i18n("Transparency"), i18n("Global theme"), i18n("Style")};
     return i;
 })

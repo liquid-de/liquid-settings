@@ -46,6 +46,9 @@ public:
         if (id == QLatin1String("date-time")) {
             return createDateTimePage(this);
         }
+        if (id == QLatin1String("language-region")) {
+            return createLanguageRegionPage(this);
+        }
         if (id == QLatin1String("login-items")) {
             return createLoginItemsPage(this);
         }
@@ -75,6 +78,9 @@ LIQUID_SETTINGS_PAGE(GeneralPage, [] {
          {i18n("Updates"), i18n("Upgrade"), QStringLiteral("pacman"), QStringLiteral("arch-update"), QStringLiteral("cachy-update")}},
         {QStringLiteral("date-time"), i18n("Date & Time"), QStringLiteral("preferences-system-time"), QColor(142, 142, 147),
          {i18n("Time zone"), i18n("Clock"), i18n("Network time"), QStringLiteral("NTP"), i18n("Date"), i18n("Time")}},
+        {QStringLiteral("language-region"), i18n("Language & Region"), QStringLiteral("preferences-desktop-locale"), QColor(142, 142, 147),
+         {i18n("Language"), i18n("Region"), i18n("Locale"), i18n("Translations"), i18n("Formats"), i18n("24-hour time"), i18n("12-hour time"),
+          i18n("Clock format"), i18n("Date format"), i18n("Number format"), i18n("Currency"), i18n("Measurement units"), i18n("Paper size")}},
         {QStringLiteral("login-items"), i18n("Login Items & Services"), QStringLiteral("system-run-symbolic"), QColor(142, 142, 147),
          {i18n("Autostart"), i18n("Startup"), i18n("Services"), QStringLiteral("systemd"), i18n("Background")}},
         {QStringLiteral("default-apps"), i18n("Default Apps"), QStringLiteral("applications-all-symbolic"), QColor(142, 142, 147),

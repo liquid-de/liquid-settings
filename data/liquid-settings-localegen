@@ -1,0 +1,75 @@
+#!/bin/sh
+# liquid-settings-localegen: enable locales in /etc/locale.gen and run locale-gen.
+# Runs as root through pkexec (org.kde.liquidsettings.localegen). Only names listed with the
+# UTF-8 charset in /usr/share/i18n/SUPPORTED are accepted, and only their exact lines in
+# locale.gen are touched.
+#
+# Usage: liquid-settings-localegen [--dry-run] NAME...   e.g. en_GB.UTF-8 aa_ER
+set -eu
+
+SUPPORTED=${LIQUID_LOCALEGEN_SUPPORTED:-/usr/share/i18n/SUPPORTED}
+LOCALEGEN=/etc/locale.gen
+
+dry=0
+if [ "${1:-}" = "--dry-run" ]; then
+    dry=1
+    shift
+fi
+# Under pkexec the environment is reset, so the test override only works without root.
+if [ "$dry" -eq 0 ]; then
+    SUPPORTED=/usr/share/i18n/SUPPORTED
+fi
+
+if [ "$#" -eq 0 ]; then
+    echo "usage: liquid-settings-localegen [--dry-run] NAME..." >&2
+    exit 2
+fi
+
+for name in "$@"; do
+    case "$name" in
+        *[!A-Za-z0-9_.@-]* | "" | -*)
+            echo "liquid-settings-localegen: invalid locale name: $name" >&2
+            exit 2
+            ;;
+    esac
+    # Exact, whole-line match (fixed string, no regex).
+    if ! grep -qxF "$name UTF-8" "$SUPPORTED"; then
+        echo "liquid-settings-localegen: not a supported UTF-8 locale: $name" >&2
+        exit 2
+    fi
+done
+
+changed=0
+for name in "$@"; do
+    line="$name UTF-8"
+    # Already enabled?
+    if awk -v l="$line" '{ sub(/[ \t]+$/, "") } $0 == l { found = 1 } END { exit !found }' "$LOCALEGEN"; then
+        echo "enabled: $name"
+        continue
+    fi
+    if awk -v l="$line" '{ sub(/[ \t]+$/, "") } { x = $0; sub(/^#[ \t]*/, "", x) } x == l && $0 != l { found = 1 } END { exit !found }' "$LOCALEGEN"; then
+        echo "uncomment: $name"
+        action=uncomment
+    else
+        echo "append: $name"
+        action=append
+    fi
+    changed=1
+    [ "$dry" -eq 1 ] && continue
+
+    tmp=$(mktemp "$LOCALEGEN.XXXXXX")
+    if [ "$action" = uncomment ]; then
+        awk -v l="$line" '{ t = $0; sub(/[ \t]+$/, "", t); x = t; sub(/^#[ \t]*/, "", x) }
+            x == l && t != l && !done { print l; done = 1; next } { print }' "$LOCALEGEN" > "$tmp"
+    else
+        cat "$LOCALEGEN" > "$tmp"
+        printf '%s\n' "$line" >> "$tmp"
+    fi
+    chmod 644 "$tmp"
+    mv "$tmp" "$LOCALEGEN"
+done
+
+[ "$dry" -eq 1 ] && exit 0
+if [ "$changed" -eq 1 ]; then
+    locale-gen
+fi

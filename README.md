@@ -19,10 +19,11 @@ that anyone can ship.
 | | **TideDrop** | Shared clipboard with your other devices ([tidedropd](https://github.com/liquid-de/tidedrop)): set up or join, what's shared automatically, devices (Add Device QR code, remove), download folder, server, leave |
 | Notifications | **Notifications** | Do Not Disturb (with timers and automatic triggers), pop-up position/time, per-app settings |
 | | **Sound** | Output/input device and volume, alert volume and sound theme, volume feedback, >100 % |
-| System | **General** | About (hardware, OS, KDE versions, computer name) · Software Update (arch-update: installs repo, AUR and Flatpak updates in the app with live per-package status) · Date & Time (time zone, network time, set the clock; via timedated) · Login Items & Services (autostart + systemd user units) · Default Apps · Boot Splash (Plymouth) |
+| System | **General** | About (hardware, OS, KDE versions, computer name) · Software Update (arch-update: installs repo, AUR and Flatpak updates in the app with live per-package status) · Date & Time (time zone, network time, set the clock; via timedated) · Language & Region (preferred languages, region, per-format overrides, 24-hour time; installs missing locales with a password) · Login Items & Services (autostart + systemd user units) · Default Apps · Boot Splash (Plymouth) |
 | | **Energy** | Turn off / dim the screen and sleep when inactive, screen-off delay when locked, power button, sleep mode, power mode (power-profiles-daemon); battery settings on laptops |
 | | **Lock Screen** | Lock when inactive, after waking and at login, password grace time |
-| Desktop | **Appearance** | Light/Dark/Auto, global themes, accent colour, colour scheme, Plasma/app style, icons, cursor, fonts (general, fixed width, small, toolbar, menu, window title), animation speed, transparency |
+| | **Accessibility** | Zoom and magnifying glass, invert colours, colour filters, shake to find the pointer, sticky/slow/bounce keys, mouse keys, screen flash for alerts, screen reader (with Orca) |
+| Desktop | **Appearance** | Light/Dark/Auto, global themes, accent colour, colour scheme, Plasma/app style, icons, cursor, fonts (general, fixed width, small, toolbar, menu, window title), font rendering (anti-aliasing, hinting, sub-pixel), animation speed, transparency |
 | | **Desktop & Dock** | Liquid Dock autostart/restart, auto-hide, fill-on-maximize, hot corners |
 | | **Liquid Glass** | The `liquidglass` KWin effect: shape, material, motion, tint, live preview |
 | | **Displays** | Resolution, refresh rate, scale, rotation, main display, brightness, VRR/HDR/WCG, drag-to-arrange (snaps edge to edge); risky changes revert after 15 s unless kept · Night Light (schedule, warmth with live preview, sunset/sunrise or custom times) |
@@ -58,6 +59,12 @@ sudo cmake --install build
 ```
 
 Run it from the build tree with `build/bin/liquid-settings`.
+
+Installing also adds `/usr/lib/liquid-settings/liquid-settings-localegen` and its polkit action
+(`org.kde.liquidsettings.localegen`). Language & Region uses them to enable a region format in
+`/etc/locale.gen` and run `locale-gen` when you pick one that isn't installed yet. The helper only
+accepts names listed as UTF-8 in `/usr/share/i18n/SUPPORTED`. Without the install, the page still
+works for formats you already have.
 
 ### Command line
 
@@ -201,6 +208,10 @@ Qt's test-mode config directory, so they never touch your real settings:
 - `updaterunnertest`: pacman/AUR output is parsed into the right per-package states.
 - `arrangementtest`: dragging a display snaps it edge to edge without overlaps.
 - `helperstest`: Energy's durations and Date & Time's time-zone labels.
+- `fontconfigtest`: font rendering edits only its own rules in a real `fonts.conf` and leaves the
+  rest byte for byte; an empty or missing file becomes a valid one.
+- `regiontest`: locale lists, the 24-hour format mapping (en_US ↔ en_GB), and the locale helper
+  rejecting names that aren't supported (`--dry-run`).
 
 ## TODO
 
@@ -209,11 +220,7 @@ Not in this version yet:
 - **Battery**: low-battery profile, lid action and charge limits (laptops only; this was built
   on a desktop, so only the AC and Battery screen/sleep settings are there)
 - **Keyboard Shortcuts**: global shortcuts editor (kglobalaccel)
-- **Region & Language**: language, formats, measurement units
-- **24-hour time**: Plasma has no switch for it. The clock follows the region's time format
-  (`LC_TIME`), so this needs a Formats setting under Region & Language
 - **Input Method**: fcitx5 / IBus and the Wayland virtual keyboard
-- **Accessibility**: zoom, colour filters, sticky/slow keys, screen reader
 - **Privacy & Security**: firewall (ufw/firewalld), location, camera/microphone indicators
 - **Storage**: disk usage overview, Trash and cache cleanup
 - **Printers**: CUPS printers and default paper size
@@ -223,7 +230,7 @@ Not in this version yet:
 - **Sharing**: KDE Connect, remote desktop (KRdp), file sharing
 - **Users**: adding/removing users and changing account type
 - **Software Update**: Arch news before updating, pacnew/orphan handling in the app
-- **Fonts**: anti-aliasing, hinting, sub-pixel rendering and forced DPI
+- **Fonts**: forced DPI
 - **Wi-Fi**: hotspot, hidden networks, enterprise (802.1X) sign-in inside the app
 - **Liquid Dock**: icon size, magnification and position. The dock doesn't read these settings
   yet, so they need support in liquid-shell first.

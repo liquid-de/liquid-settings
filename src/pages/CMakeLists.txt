@@ -9,9 +9,12 @@ set(PAGES
     general/defaultapps.cpp
     general/bootsplash.cpp
     general/datetime.cpp
+    general/languageregion.cpp
     energy/energy.cpp
     lockscreen/lockscreen.cpp
     appearance/appearance.cpp
+    appearance/fontconfigfile.cpp
+    accessibility/accessibility.cpp
     liquidshell/dock.cpp
     liquidshell/glass.cpp
     displays/arrangement.cpp

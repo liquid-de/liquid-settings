@@ -30,6 +30,12 @@ private Q_SLOTS:
         QTest::newRow("sleep") << QStringLiteral("sleep") << QStringLiteral("energy");
         QTest::newRow("power button") << QStringLiteral("power button") << QStringLiteral("energy");
         QTest::newRow("lock") << QStringLiteral("lock") << QStringLiteral("lockscreen");
+        QTest::newRow("24-hour") << QStringLiteral("24-hour") << QStringLiteral("general/language-region");
+        QTest::newRow("language") << QStringLiteral("language") << QStringLiteral("general/language-region");
+        QTest::newRow("colour filter") << QStringLiteral("colour filter") << QStringLiteral("accessibility");
+        QTest::newRow("zoom") << QStringLiteral("zoom") << QStringLiteral("accessibility");
+        QTest::newRow("sticky keys") << QStringLiteral("sticky keys") << QStringLiteral("accessibility");
+        QTest::newRow("anti-aliasing") << QStringLiteral("anti-aliasing") << QStringLiteral("appearance");
     }
 
     void search()
