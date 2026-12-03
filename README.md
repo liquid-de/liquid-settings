@@ -28,7 +28,7 @@ that anyone can ship.
 | | **Liquid Glass** | The `liquidglass` KWin effect: shape, material, motion, tint, live preview |
 | | **Displays** | Resolution, refresh rate, scale, rotation, main display, brightness, VRR/HDR/WCG, drag-to-arrange (snaps edge to edge); risky changes revert after 15 s unless kept · Night Light (schedule, warmth with live preview, sunset/sunrise or custom times) |
 | | **Wallpaper** | Desktop wallpaper from installed packs and your folders, fill mode, lock screen |
-| Windows | **Window Management** | Virtual desktops, title-bar double-click, placement, focus, snapping & tiling, decoration theme, button side, border size, Xwayland scaling · Desktop Effects · Window Rules |
+| Windows | **Window Management** | Virtual desktops, title-bar double-click, placement, focus, snapping & tiling, decoration theme, button side, border size, Xwayland scaling · Desktop Effects (on/off, and each effect's own settings behind its › button) · Window Rules |
 | Input | **Keyboard** | Key repeat, NumLock, input sources (XKB layouts), layout switching, Caps Lock and Compose keys |
 | | **Mouse** / **Trackpad** | Tracking speed, acceleration, natural scrolling, left-handed, tap to click, secondary click, scroll speed (per device, via KWin) |
 

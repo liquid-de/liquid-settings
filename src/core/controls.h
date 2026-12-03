@@ -62,6 +62,24 @@ private:
     qreal m_pos = 0;
 };
 
+// Small "›" button placed after a control (like iOS's detail chevron): opens more settings for
+// that row. Draws a hover circle; clicked() when pressed.
+class LIQUIDSETTINGS_EXPORT ChevronButton : public QAbstractButton
+{
+    Q_OBJECT
+public:
+    explicit ChevronButton(QWidget *parent = nullptr);
+    QSize sizeHint() const override;
+
+protected:
+    void paintEvent(QPaintEvent *) override;
+    void enterEvent(QEnterEvent *) override;
+    void leaveEvent(QEvent *) override;
+
+private:
+    bool m_hover = false;
+};
+
 // Pop-up button: "Automatic ⌃⌄". Item data is the value bindings store.
 class LIQUIDSETTINGS_EXPORT PopupButton : public QComboBox
 {

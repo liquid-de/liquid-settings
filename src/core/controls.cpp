@@ -847,6 +847,46 @@ QLabel *Card::addInfo(const QString &text, const QString &value)
     return label;
 }
 
+ChevronButton::ChevronButton(QWidget *parent)
+    : QAbstractButton(parent)
+{
+    setCursor(Qt::PointingHandCursor);
+    setFocusPolicy(Qt::TabFocus);
+    setToolTip(tr("Settings"));
+    setAccessibleName(tr("Settings"));
+    repaintOnThemeChange(this);
+}
+
+QSize ChevronButton::sizeHint() const
+{
+    return {24, 24};
+}
+
+void ChevronButton::paintEvent(QPaintEvent *)
+{
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const Theme *t = Theme::self();
+    if (m_hover || isDown() || hasFocus()) {
+        p.setPen(Qt::NoPen);
+        p.setBrush(t->hover());
+        p.drawEllipse(QRectF(rect()).adjusted(1, 1, -1, -1));
+    }
+    drawChevronRight(&p, QRectF(rect()).center() + QPointF(0.5, 0), isEnabled() ? t->secondaryText() : t->tertiaryText());
+}
+
+void ChevronButton::enterEvent(QEnterEvent *)
+{
+    m_hover = true;
+    update();
+}
+
+void ChevronButton::leaveEvent(QEvent *)
+{
+    m_hover = false;
+    update();
+}
+
 Switch *Card::addSwitch(const QString &text, const QString &subtitle)
 {
     auto *s = new Switch;

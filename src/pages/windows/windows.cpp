@@ -4,6 +4,8 @@
 #include "system.h"
 
 #include <KConfigGroup>
+#include <KCModule>
+#include <KCModuleLoader>
 #include <KLocalizedString>
 #include <KPluginMetaData>
 #include <KSharedConfig>
@@ -69,7 +71,19 @@ struct Effect {
     QString category;
     QString exclusive;
     bool enabledByDefault;
+    QString configModule; // KCM in kwin/effects/configs, if the effect has settings
 };
+
+// Effects whose settings live on one of our own pages.
+QString settingsPath(const QString &id)
+{
+    static const QHash<QString, QString> paths = {
+        {QStringLiteral("zoom"), QStringLiteral("accessibility")},       {QStringLiteral("magnifier"), QStringLiteral("accessibility")},
+        {QStringLiteral("invert"), QStringLiteral("accessibility")},     {QStringLiteral("colorblindnesscorrection"), QStringLiteral("accessibility")},
+        {QStringLiteral("shakecursor"), QStringLiteral("accessibility")}, {QStringLiteral("liquidglass"), QStringLiteral("glass")},
+    };
+    return paths.value(id);
+}
 
 // Plumbing effects that other parts of Plasma rely on; not worth a switch.
 const QStringList hiddenEffects = {QStringLiteral("kscreen"), QStringLiteral("outputlocator"), QStringLiteral("screentransform"), QStringLiteral("tileseditor"),
@@ -87,7 +101,7 @@ QList<Effect> effects()
         }
         seen.insert(id);
         out << Effect{id, md.name().isEmpty() ? id : md.name(), md.description(), md.category(), raw.value(QStringLiteral("X-KWin-Exclusive-Category")).toString(),
-                      md.isEnabledByDefault()};
+                      md.isEnabledByDefault(), raw.value(QStringLiteral("X-KDE-ConfigModule")).toString()};
     };
     for (const QString &dir : QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, QStringLiteral("kwin/builtin-effects"), QStandardPaths::LocateDirectory)) {
         for (const QFileInfo &fi : QDir(dir).entryInfoList({QStringLiteral("*.json")}, QDir::Files)) {
@@ -118,6 +132,44 @@ Cfg effectCfg(const Effect &e)
     return Cfg{kwinrc, QStringLiteral("Plugins"), e.id + QStringLiteral("Enabled"), e.enabledByDefault};
 }
 
+// KWin's effect settings plugins carry no embedded metadata; KWin loads them the same way.
+KPluginMetaData effectConfigModule(const Effect &e)
+{
+    return KPluginMetaData(QStringLiteral("kwin/effects/configs/") + e.configModule, KPluginMetaData::AllowEmptyMetaData);
+}
+
+// One effect's settings: KWin's own settings module for it, shown inside a card. Changes are
+// saved as they're made (the module asks KWin to reconfigure the effect when it saves).
+class EffectSettingsPage : public SettingsPage
+{
+public:
+    EffectSettingsPage(const Effect &e, QWidget *parent)
+        : SettingsPage(parent)
+    {
+        setTitle(e.name);
+        m_module = KCModuleLoader::loadModule(effectConfigModule(e), this, QVariantList{e.id});
+        Card *card = addCard({}, e.description);
+        card->addWidget(m_module->widget(), false);
+        m_module->load();
+        connect(m_module, &KCModule::needsSaveChanged, this, [this]() {
+            if (m_module->needsSave()) {
+                m_module->save();
+            }
+        });
+        Card *reset = addCard();
+        auto *defaults = Controls::button(i18n("Reset"));
+        reset->addRow(i18n("Reset to defaults"), defaults);
+        connect(defaults, &QPushButton::clicked, this, [this]() {
+            m_module->defaults();
+            m_module->save();
+        });
+        addStretch();
+    }
+
+private:
+    KCModule *m_module;
+};
+
 class EffectsPage : public SettingsPage
 {
 public:
@@ -133,7 +185,23 @@ public:
                 category = e.category;
                 card = addCard(category.isEmpty() ? i18n("Other") : category);
             }
-            auto *sw = card->addSwitch(e.name, e.description);
+            auto *sw = new Switch;
+            const QString own = settingsPath(e.id);
+            if (!own.isEmpty() || hasConfig(e)) {
+                // iOS-style: the switch turns it on, the › next to it opens its settings.
+                auto *more = new ChevronButton;
+                more->setToolTip(i18n("%1 Settings", e.name));
+                card->addRow(e.name, Controls::hbox({sw, more}), e.description);
+                connect(more, &QAbstractButton::clicked, this, [this, own, id = e.id]() {
+                    if (own.isEmpty()) {
+                        openSubPage(id);
+                    } else {
+                        Q_EMIT navigateRequested(own);
+                    }
+                });
+            } else {
+                card->addRow(e.name, sw, e.description);
+            }
             sw->setCheckedSilently(effectCfg(e).read().toBool());
             m_switches.insert(e.id, sw);
             connect(sw, &Switch::toggled, this, [this, e](bool on) {
@@ -144,7 +212,22 @@ public:
         addStretch();
     }
 
+    SettingsPage *createSubPage(const QString &id) override
+    {
+        for (const Effect &e : std::as_const(m_effects)) {
+            if (e.id == id && hasConfig(e)) {
+                return new EffectSettingsPage(e, this);
+            }
+        }
+        return nullptr;
+    }
+
 private:
+    static bool hasConfig(const Effect &e)
+    {
+        return !e.configModule.isEmpty() && effectConfigModule(e).isValid();
+    }
+
     void setEnabled(const Effect &e, bool on)
     {
         if (on && !e.exclusive.isEmpty()) {
