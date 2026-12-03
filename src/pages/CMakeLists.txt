@@ -18,6 +18,7 @@ set(PAGES
     network/wifi.cpp
     network/network.cpp
     bluetooth/bluetooth.cpp
+    tidedrop/tidedrop.cpp
     sound/sound.cpp
     notifications/notifications.cpp
     windows/windows.cpp

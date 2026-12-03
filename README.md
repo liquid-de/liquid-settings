@@ -16,6 +16,7 @@ that anyone can ship.
 | Connectivity | **Wi-Fi** | On/off, known/other networks, join, details (IP, router, DNS, signal), auto-join, metered, forget |
 | | **Bluetooth** | Power, paired devices (connect, disconnect, forget, battery), nearby devices (pair) |
 | | **Network** | Internet status, Ethernet details, VPN/WireGuard on/off |
+| | **TideDrop** | Shared clipboard with your other devices ([tidedropd](https://github.com/Marakusa/tidedrop)): set up or join, what's shared automatically, devices (Add Device QR code, remove), download folder, server, leave |
 | Notifications | **Notifications** | Do Not Disturb (with timers and automatic triggers), pop-up position/time, per-app settings |
 | | **Sound** | Output/input device and volume, alert volume and sound theme, volume feedback, >100 % |
 | System | **General** | About (hardware, OS, KDE versions, computer name) · Software Update (arch-update: installs repo, AUR and Flatpak updates in the app with live per-package status) · Login Items & Services (autostart + systemd user units) · Default Apps · Boot Splash (Plymouth) |
@@ -29,7 +30,7 @@ that anyone can ship.
 | | **Mouse** / **Trackpad** | Tracking speed, acceleration, natural scrolling, left-handed, tap to click, secondary click, scroll speed (per device, via KWin) |
 
 Pages hide themselves when there is nothing to set (no Wi-Fi hardware, no trackpad, Liquid Shell
-not installed).
+not installed, TideDrop not installed).
 
 Software Update runs `pkexec pacman -Syu`, then `yay` (with
 `--sudo pkexec`), then `flatpak update`, and updates arch-update's state files afterwards just as
