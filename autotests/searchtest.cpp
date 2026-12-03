@@ -24,6 +24,12 @@ private Q_SLOTS:
         QTest::newRow("refraction") << QStringLiteral("refraction") << QStringLiteral("glass");
         QTest::newRow("vpn") << QStringLiteral("vpn") << QStringLiteral("network");
         QTest::newRow("effects") << QStringLiteral("wobbly") << QStringLiteral("windows/effects");
+        QTest::newRow("night light") << QStringLiteral("night light") << QStringLiteral("displays/night-light");
+        QTest::newRow("blue light") << QStringLiteral("blue light") << QStringLiteral("displays/night-light");
+        QTest::newRow("time zone") << QStringLiteral("time zone") << QStringLiteral("general/date-time");
+        QTest::newRow("sleep") << QStringLiteral("sleep") << QStringLiteral("energy");
+        QTest::newRow("power button") << QStringLiteral("power button") << QStringLiteral("energy");
+        QTest::newRow("lock") << QStringLiteral("lock") << QStringLiteral("lockscreen");
     }
 
     void search()

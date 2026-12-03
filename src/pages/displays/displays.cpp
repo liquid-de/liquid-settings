@@ -16,6 +16,8 @@
 #include <algorithm>
 #include <cmath>
 
+SettingsPage *createNightLightPage(QWidget *parent); // nightlight.cpp
+
 namespace
 {
 QString outputTitle(const KScreen::OutputPtr &o)
@@ -85,9 +87,18 @@ public:
         });
 
         m_card = addCard();
+        Card *night = addCard();
+        night->addNavRow(QStringLiteral("redshift-status-on"), QColor(255, 149, 0), i18n("Night Light"), [this]() {
+            openSubPage(QStringLiteral("night-light"));
+        });
         m_extra = addCard(i18n("Advanced"));
         addStretch();
         load();
+    }
+
+    SettingsPage *createSubPage(const QString &id) override
+    {
+        return id == QLatin1String("night-light") ? createNightLightPage(this) : nullptr;
     }
 
 private:
@@ -371,6 +382,8 @@ LIQUID_SETTINGS_PAGE(DisplaysPage, [] {
     i.category = Category::Desktop;
     i.order = 30;
     i.keywords = {i18n("Resolution"), i18n("Scale"), i18n("Refresh rate"), i18n("Rotation"), i18n("Monitor"), i18n("Screen"), QStringLiteral("HDR"),
-                  QStringLiteral("VRR"), QStringLiteral("FreeSync"), i18n("Brightness"), i18n("Main display")};
+                  QStringLiteral("VRR"), QStringLiteral("FreeSync"), i18n("Brightness"), i18n("Main display"), i18n("Arrange")};
+    i.subPages = {{QStringLiteral("night-light"), i18n("Night Light"), QStringLiteral("redshift-status-on"), QColor(255, 149, 0),
+                   {i18n("Night Color"), i18n("Night shift"), i18n("Blue light"), i18n("Color temperature"), i18n("Warm")}}};
     return i;
 })

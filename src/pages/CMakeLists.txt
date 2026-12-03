@@ -8,11 +8,15 @@ set(PAGES
     general/loginitems.cpp
     general/defaultapps.cpp
     general/bootsplash.cpp
+    general/datetime.cpp
+    energy/energy.cpp
+    lockscreen/lockscreen.cpp
     appearance/appearance.cpp
     liquidshell/dock.cpp
     liquidshell/glass.cpp
     displays/arrangement.cpp
     displays/displays.cpp
+    displays/nightlight.cpp
     wallpaper/wallpaper.cpp
     network/netcommon.cpp
     network/wifi.cpp

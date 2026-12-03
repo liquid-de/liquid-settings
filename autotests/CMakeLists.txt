@@ -12,9 +12,10 @@ ecm_add_tests(
     navigationtest.cpp
     updaterunnertest.cpp
     arrangementtest.cpp
+    helperstest.cpp
     LINK_LIBRARIES liquidsettings_app Qt6::Test
 )
-foreach(t registrytest bindingtest pagesmoketest searchtest navigationtest updaterunnertest arrangementtest)
+foreach(t registrytest bindingtest pagesmoketest searchtest navigationtest updaterunnertest arrangementtest helperstest)
     set_tests_properties(${t} PROPERTIES ENVIRONMENT "${TEST_ENV}")
 endforeach()
 target_compile_definitions(registrytest PRIVATE EXAMPLE_PLUGIN_DIR="${CMAKE_BINARY_DIR}/plugins/example/liquidsettings")

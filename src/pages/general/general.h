@@ -9,3 +9,4 @@ SettingsPage *createSoftwareUpdatePage(QWidget *parent);
 SettingsPage *createLoginItemsPage(QWidget *parent);
 SettingsPage *createDefaultAppsPage(QWidget *parent);
 SettingsPage *createBootSplashPage(QWidget *parent);
+SettingsPage *createDateTimePage(QWidget *parent);

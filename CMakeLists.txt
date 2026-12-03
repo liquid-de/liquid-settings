@@ -31,8 +31,9 @@ add_compile_definitions(QT_NO_KEYWORDS TRANSLATION_DOMAIN="liquid-settings")
 remove_definitions(-DQT_NO_CAST_FROM_ASCII -DQT_NO_CAST_TO_ASCII -DQT_NO_CAST_FROM_BYTEARRAY)
 
 add_subdirectory(src)
-add_subdirectory(plugins)
 if(BUILD_TESTING)
+    # The example plugin only exists for registrytest and the README; it is never installed.
+    add_subdirectory(plugins)
     add_subdirectory(autotests)
 endif()
 

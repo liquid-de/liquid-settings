@@ -43,6 +43,9 @@ public:
         if (id == QLatin1String("software-update")) {
             return createSoftwareUpdatePage(this);
         }
+        if (id == QLatin1String("date-time")) {
+            return createDateTimePage(this);
+        }
         if (id == QLatin1String("login-items")) {
             return createLoginItemsPage(this);
         }
@@ -70,6 +73,8 @@ LIQUID_SETTINGS_PAGE(GeneralPage, [] {
          {i18n("Hostname"), i18n("Computer name"), i18n("Processor"), i18n("CPU"), i18n("Memory"), i18n("Graphics"), i18n("Kernel"), i18n("Version"), i18n("Serial")}},
         {QStringLiteral("software-update"), i18n("Software Update"), QStringLiteral("update-none"), QColor(142, 142, 147),
          {i18n("Updates"), i18n("Upgrade"), QStringLiteral("pacman"), QStringLiteral("arch-update"), QStringLiteral("cachy-update")}},
+        {QStringLiteral("date-time"), i18n("Date & Time"), QStringLiteral("preferences-system-time"), QColor(142, 142, 147),
+         {i18n("Time zone"), i18n("Clock"), i18n("Network time"), QStringLiteral("NTP"), i18n("Date"), i18n("Time")}},
         {QStringLiteral("login-items"), i18n("Login Items & Services"), QStringLiteral("system-run-symbolic"), QColor(142, 142, 147),
          {i18n("Autostart"), i18n("Startup"), i18n("Services"), QStringLiteral("systemd"), i18n("Background")}},
         {QStringLiteral("default-apps"), i18n("Default Apps"), QStringLiteral("applications-all-symbolic"), QColor(142, 142, 147),

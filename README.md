@@ -19,11 +19,13 @@ that anyone can ship.
 | | **TideDrop** | Shared clipboard with your other devices ([tidedropd](https://github.com/liquid-de/tidedrop)): set up or join, what's shared automatically, devices (Add Device QR code, remove), download folder, server, leave |
 | Notifications | **Notifications** | Do Not Disturb (with timers and automatic triggers), pop-up position/time, per-app settings |
 | | **Sound** | Output/input device and volume, alert volume and sound theme, volume feedback, >100 % |
-| System | **General** | About (hardware, OS, KDE versions, computer name) · Software Update (arch-update: installs repo, AUR and Flatpak updates in the app with live per-package status) · Login Items & Services (autostart + systemd user units) · Default Apps · Boot Splash (Plymouth) |
+| System | **General** | About (hardware, OS, KDE versions, computer name) · Software Update (arch-update: installs repo, AUR and Flatpak updates in the app with live per-package status) · Date & Time (time zone, network time, set the clock; via timedated) · Login Items & Services (autostart + systemd user units) · Default Apps · Boot Splash (Plymouth) |
+| | **Energy** | Turn off / dim the screen and sleep when inactive, screen-off delay when locked, power button, sleep mode, power mode (power-profiles-daemon); battery settings on laptops |
+| | **Lock Screen** | Lock when inactive, after waking and at login, password grace time |
 | Desktop | **Appearance** | Light/Dark/Auto, global themes, accent colour, colour scheme, Plasma/app style, icons, cursor, fonts (general, fixed width, small, toolbar, menu, window title), animation speed, transparency |
 | | **Desktop & Dock** | Liquid Dock autostart/restart, auto-hide, fill-on-maximize, hot corners |
 | | **Liquid Glass** | The `liquidglass` KWin effect: shape, material, motion, tint, live preview |
-| | **Displays** | Resolution, refresh rate, scale, rotation, main display, brightness, VRR/HDR/WCG, drag-to-arrange (snaps edge to edge); risky changes revert after 15 s unless kept |
+| | **Displays** | Resolution, refresh rate, scale, rotation, main display, brightness, VRR/HDR/WCG, drag-to-arrange (snaps edge to edge); risky changes revert after 15 s unless kept · Night Light (schedule, warmth with live preview, sunset/sunrise or custom times) |
 | | **Wallpaper** | Desktop wallpaper from installed packs and your folders, fill mode, lock screen |
 | Windows | **Window Management** | Virtual desktops, title-bar double-click, placement, focus, snapping & tiling, decoration theme, button side, border size, Xwayland scaling · Desktop Effects · Window Rules |
 | Input | **Keyboard** | Key repeat, NumLock, input sources (XKB layouts), layout switching, Caps Lock and Compose keys |
@@ -144,7 +146,8 @@ carries what the sidebar and search need, so the library is only loaded when its
 opened. If a plugin has the same id as a built-in page, the plugin replaces it. That way
 Liquid Shell could ship its own Dock pane later.
 
-`plugins/example` is a complete one (built, not installed):
+`plugins/example` is a complete one. It is built with the tests (`-DBUILD_TESTING=ON`) and never
+installed:
 
 ```cpp
 class HelloPage : public SettingsPage
@@ -197,22 +200,24 @@ Qt's test-mode config directory, so they never touch your real settings:
 - `navigationtest`: back/forward history, sub-page caching and deep links.
 - `updaterunnertest`: pacman/AUR output is parsed into the right per-package states.
 - `arrangementtest`: dragging a display snaps it edge to edge without overlaps.
+- `helperstest`: Energy's durations and Date & Time's time-zone labels.
 
 ## TODO
 
 Not in this version yet:
 
-- **Power & Battery**: PowerDevil profiles, sleep and screen-off timers, lid behaviour
-- **Night Light**: colour temperature and schedule (KWin Night Light)
+- **Battery**: low-battery profile, lid action and charge limits (laptops only; this was built
+  on a desktop, so only the AC and Battery screen/sleep settings are there)
 - **Keyboard Shortcuts**: global shortcuts editor (kglobalaccel)
 - **Region & Language**: language, formats, measurement units
-- **Date & Time**: time zone, NTP, 24-hour clock (timedated)
+- **24-hour time**: Plasma has no switch for it. The clock follows the region's time format
+  (`LC_TIME`), so this needs a Formats setting under Region & Language
 - **Input Method**: fcitx5 / IBus and the Wayland virtual keyboard
 - **Accessibility**: zoom, colour filters, sticky/slow keys, screen reader
 - **Privacy & Security**: firewall (ufw/firewalld), location, camera/microphone indicators
 - **Storage**: disk usage overview, Trash and cache cleanup
 - **Printers**: CUPS printers and default paper size
-- **Lock Screen & Login**: screen locker timeout, SDDM / plasma-login theme and auto-login
+- **Login screen**: plasma-login / SDDM theme and options
 - **Focus**: Do Not Disturb schedules and per-focus app rules
 - **Game Controllers**: gamepad test and mapping
 - **Sharing**: KDE Connect, remote desktop (KRdp), file sharing
