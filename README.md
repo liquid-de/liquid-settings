@@ -25,6 +25,7 @@ that anyone can ship.
 | | **Accessibility** | Zoom and magnifying glass, invert colours, colour filters, shake to find the pointer, sticky/slow/bounce keys, mouse keys, screen flash for alerts, screen reader (with Orca) |
 | Desktop | **Appearance** | Light/Dark/Auto, global themes, accent colour, colour scheme, Plasma/app style, icons, cursor, fonts (general, fixed width, small, toolbar, menu, window title), font rendering (anti-aliasing, hinting, sub-pixel), animation speed, transparency |
 | | **Desktop & Dock** | Liquid Dock autostart/restart, auto-hide, fill-on-maximize, hot corners |
+| | **Tray Icons** | Liquid Shell top bar tray icons: white or full colour, idle apps, left-click action, per-app hide and order |
 | | **Liquid Glass** | The `liquidglass` KWin effect: shape, material, motion, tint, live preview |
 | | **Displays** | Resolution, refresh rate, scale, rotation, main display, brightness, VRR/HDR/WCG, drag-to-arrange (snaps edge to edge); risky changes revert after 15 s unless kept · Night Light (schedule, warmth with live preview, sunset/sunrise or custom times) |
 | | **Wallpaper** | Desktop wallpaper from installed packs and your folders, fill mode, lock screen |

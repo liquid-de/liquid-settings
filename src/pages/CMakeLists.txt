@@ -17,6 +17,7 @@ set(PAGES
     accessibility/accessibility.cpp
     liquidshell/dock.cpp
     liquidshell/glass.cpp
+    liquidshell/tray.cpp
     displays/arrangement.cpp
     displays/displays.cpp
     displays/nightlight.cpp
