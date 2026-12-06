@@ -27,6 +27,7 @@ set(PAGES
     network/network.cpp
     bluetooth/bluetooth.cpp
     tidedrop/tidedrop.cpp
+    beacon/beacon.cpp
     sound/sound.cpp
     notifications/notifications.cpp
     windows/windows.cpp
