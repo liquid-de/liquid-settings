@@ -23,7 +23,7 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Gui GuiPrivate Widgets Svg DBus Concurrent ShaderTools Xml)
 find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS
     CoreAddons I18n Config ConfigWidgets ColorScheme IconThemes WindowSystem DBusAddons
-    Service KIO Solid NetworkManagerQt BluezQt Prison KCMUtils)
+    Service KIO Solid NetworkManagerQt BluezQt Prison KCMUtils GlobalAccel XmlGui)
 find_package(KF6PulseAudioQt REQUIRED)
 find_package(KF6Screen REQUIRED)
 

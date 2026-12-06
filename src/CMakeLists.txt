@@ -30,6 +30,7 @@ target_link_libraries(liquidsettings_app PUBLIC
     KF6::CoreAddons KF6::I18n KF6::ConfigCore KF6::ConfigGui KF6::ConfigWidgets KF6::ColorScheme
     KF6::IconThemes KF6::WindowSystem KF6::DBusAddons KF6::Service KF6::KIOCore KF6::KIOGui KF6::KIOWidgets
     KF6::KCMUtils KF6::Solid KF6::NetworkManagerQt KF6::BluezQt KF6::PulseAudioQt KF6::Screen KF6::Prison
+    KF6::GlobalAccel KF6::XmlGui
 )
 
 add_executable(liquid-settings main.cpp)
