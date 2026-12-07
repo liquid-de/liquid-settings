@@ -204,6 +204,8 @@ public:
         });
         connect(m_phoneServer, &QLineEdit::returnPressed, showCode, &QPushButton::click);
         connect(pair, &QPushButton::clicked, this, [this] {
+            // The code is used up either way; if joining fails, the page shows a new one.
+            m_phoneJoinStarted = false;
             run(daemonCall(QStringLiteral("AcceptPhoneJoin")));
         });
         connect(different, &QPushButton::clicked, this, [this] {
