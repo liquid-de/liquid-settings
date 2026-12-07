@@ -45,7 +45,7 @@ QList<Param> shapeParams()
          [](int v) {
              return QString::number(v / 10.0, 'f', 1);
          }},
-        {"BezelWidth", 18, 0, 60, 1, i18n("Rim width"), i18n("Width of the refracting edge"), px},
+        {"BezelWidth", 32, 0, 60, 1, i18n("Rim width"), i18n("Width of the refracting edge"), px},
     };
 }
 
@@ -55,9 +55,9 @@ QList<Param> materialParams()
         return QStringLiteral("%1 %").arg(v);
     };
     return {
-        {"Refraction", 12, 0, 40, 1, i18n("Refraction"), i18n("How far the rim bends the backdrop"), px},
-        {"Aberration", 0.12, 0, 50, 100, i18n("Colour fringing"), i18n("Chromatic aberration in the rim"), pct},
-        {"BlurRadius", 1.0, 0, 100, 10, i18n("Frosting"), i18n("Blur of the backdrop"),
+        {"Refraction", 21, 0, 40, 1, i18n("Refraction"), i18n("How far the rim bends the backdrop"), px},
+        {"Aberration", 0.14, 0, 50, 100, i18n("Colour fringing"), i18n("Chromatic aberration in the rim"), pct},
+        {"BlurRadius", 1.6, 0, 100, 10, i18n("Frosting"), i18n("Blur of the backdrop"),
          [](int v) {
              return i18nc("pixels", "%1 px", QString::number(v / 10.0, 'f', 1));
          }},
@@ -154,10 +154,10 @@ protected:
 
         const double radius = effectKey("CornerRadius", 46.0).read().toDouble() * 0.6;
         const double n = std::clamp(effectKey("Squircle", 3.0).read().toDouble(), 2.0, 12.0);
-        const double bezel = effectKey("BezelWidth", 18.0).read().toDouble() * 0.6;
+        const double bezel = effectKey("BezelWidth", 32.0).read().toDouble() * 0.6;
         const double highlight = effectKey("Highlight", 0.3).read().toDouble();
-        const double blur = effectKey("BlurRadius", 1.0).read().toDouble();
-        const QColor tint = effectKey("Tint", QColor(255, 255, 255, 10)).read().value<QColor>();
+        const double blur = effectKey("BlurRadius", 1.6).read().toDouble();
+        const QColor tint = effectKey("Tint", QColor(255, 255, 255, 16)).read().value<QColor>();
         const QRectF slab(r.width() * 0.12, r.height() - 86, r.width() * 0.76, 66);
         const QPainterPath shape = squircle(slab, radius, n);
 
@@ -222,13 +222,13 @@ public:
         addSection(i18n("Shape"), shapeParams());
         Card *material = addSection(i18n("Material"), materialParams());
         // Tint: colour + strength.
-        const QColor tint = effectKey("Tint", QColor(255, 255, 255, 10)).read().value<QColor>();
+        const QColor tint = effectKey("Tint", QColor(255, 255, 255, 16)).read().value<QColor>();
         m_tintButton = Controls::button(QString());
         m_tintButton->setFixedWidth(48);
         setTintSwatch(tint);
         material->addRow(i18n("Tint"), m_tintButton);
         connect(m_tintButton, &QPushButton::clicked, this, [this]() {
-            const QColor current = effectKey("Tint", QColor(255, 255, 255, 10)).read().value<QColor>();
+            const QColor current = effectKey("Tint", QColor(255, 255, 255, 16)).read().value<QColor>();
             const QColor c = QColorDialog::getColor(current, this, i18n("Glass Tint"));
             if (c.isValid()) {
                 QColor withAlpha = c;
@@ -239,7 +239,7 @@ public:
         m_tintStrength = material->addSlider(i18n("Tint strength"), 0, 120);
         m_tintStrength->setValue(tint.alpha());
         connect(m_tintStrength, &Slider::changed, this, [this](int a) {
-            QColor c = effectKey("Tint", QColor(255, 255, 255, 10)).read().value<QColor>();
+            QColor c = effectKey("Tint", QColor(255, 255, 255, 16)).read().value<QColor>();
             c.setAlpha(a);
             writeTint(c);
         });
@@ -323,7 +323,7 @@ private:
     void writeTint(const QColor &c)
     {
         // KConfig stores colours with alpha as "r,g,b,a", which the effect reads back.
-        effectKey("Tint", QColor(255, 255, 255, 10)).write(c);
+        effectKey("Tint", QColor(255, 255, 255, 16)).write(c);
         setTintSwatch(c);
         m_preview->reload();
         m_reload();
@@ -342,7 +342,7 @@ private:
         for (const auto &[slider, p] : std::as_const(m_sliders)) {
             slider->setValue(int(std::lround(p.def * p.scale)));
         }
-        const QColor tint(255, 255, 255, 10);
+        const QColor tint(255, 255, 255, 16);
         setTintSwatch(tint);
         m_tintStrength->setValue(tint.alpha());
         m_preview->reload();
