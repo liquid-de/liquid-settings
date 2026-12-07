@@ -76,4 +76,5 @@ private:
     bool m_dark = false;
     bool m_reduceTransparency = false;
     bool m_translucentSidebar = true;
+    QColor m_accent; // from kdeglobals; invalid falls back to the palette
 };

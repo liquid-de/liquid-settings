@@ -103,12 +103,12 @@ void paintPreview(QPainter *p, const QRectF &r, bool dark)
     p->drawRoundedRect(win, 4, 4);
     p->setBrush(dark ? QColor(60, 60, 66) : QColor(225, 225, 230));
     p->drawRoundedRect(QRectF(win.left() + 3, win.top() + 3, win.width() * 0.3, win.height() - 6), 3, 3);
-    p->setBrush(QColor(10, 132, 255));
-    p->drawRoundedRect(QRectF(win.left() + win.width() * 0.38, win.top() + 6, win.width() * 0.5, 5), 2, 2);
+    p->setBrush(Theme::self()->accent());
+    p->drawRoundedRect(QRectF(win.left() + win.width() * 0.38, win.top() + 12, win.width() * 0.5, 5), 2, 2);
     const QList<QColor> lights{QColor(255, 95, 87), QColor(255, 189, 46), QColor(40, 200, 64)};
     for (int i = 0; i < 3; ++i) {
         p->setBrush(lights[i]);
-        p->drawEllipse(QPointF(win.left() + 7 + i * 6, win.bottom() - 8), 2, 2);
+        p->drawEllipse(QPointF(win.left() + 7 + i * 6, win.top() + 7), 2, 2);
     }
 }
 

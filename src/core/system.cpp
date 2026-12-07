@@ -173,6 +173,7 @@ QHash<QString, QString> keyValueFile(const QString &path)
 QString currentWallpaper()
 {
     KSharedConfig::Ptr rc = KSharedConfig::openConfig(QStringLiteral("plasma-org.kde.plasma.desktop-appletsrc"), KConfig::NoGlobals);
+    rc->reparseConfiguration(); // plasmashell rewrites it behind our back
     const KConfigGroup containments = rc->group(QStringLiteral("Containments"));
     QStringList ids = containments.groupList();
     std::sort(ids.begin(), ids.end(), [](const QString &a, const QString &b) {
@@ -189,6 +190,22 @@ QString currentWallpaper()
             return url.isLocalFile() ? url.toLocalFile() : image;
         }
     }
-    return {};
+    // No Image key: Plasma shows the global theme's default wallpaper (or Next).
+    KSharedConfig::Ptr globals = KSharedConfig::openConfig(QStringLiteral("kdeglobals"), KConfig::NoGlobals);
+    globals->reparseConfiguration();
+    const QString lnf = globals->group(QStringLiteral("KDE")).readEntry("LookAndFeelPackage", QString());
+    QString name = QStringLiteral("Next");
+    if (!lnf.isEmpty()) {
+        const QString defaults = QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("plasma/look-and-feel/%1/contents/defaults").arg(lnf));
+        if (!defaults.isEmpty()) {
+            KConfig cfg(defaults, KConfig::SimpleConfig);
+            name = cfg.group(QStringLiteral("Wallpaper")).readEntry("Image", name);
+        }
+    }
+    if (name.startsWith(QLatin1Char('/')) || name.startsWith(QLatin1String("file:"))) {
+        const QUrl url(name);
+        return url.isLocalFile() ? url.toLocalFile() : name;
+    }
+    return QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("wallpapers/") + name, QStandardPaths::LocateDirectory);
 }
 }

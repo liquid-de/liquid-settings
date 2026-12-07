@@ -6,7 +6,14 @@
 #include <QStyleHints>
 
 #include <KConfigGroup>
+#include <KConfigWatcher>
 #include <KSharedConfig>
+
+static KSharedConfig::Ptr globals()
+{
+    static const KSharedConfig::Ptr config = KSharedConfig::openConfig(QStringLiteral("kdeglobals"), KConfig::NoGlobals);
+    return config;
+}
 
 Theme *Theme::self()
 {
@@ -23,6 +30,14 @@ Theme::Theme(QObject *parent)
     m_translucentSidebar = g.readEntry("TranslucentSidebar", true);
     qApp->installEventFilter(this);
     connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, &Theme::recompute);
+    // Widget styles such as Kvantum force their own palette Highlight, so the accent is read
+    // from kdeglobals, where Plasma stores it, and followed live.
+    static const KConfigWatcher::Ptr watcher = KConfigWatcher::create(globals());
+    connect(watcher.data(), &KConfigWatcher::configChanged, this, [this](const KConfigGroup &group) {
+        if (group.name() == QLatin1String("General") || group.name().startsWith(QLatin1String("Colors:"))) {
+            recompute();
+        }
+    });
     recompute();
 }
 
@@ -88,6 +103,17 @@ void Theme::recompute()
     }
     }
     m_dark = dark;
+    globals()->reparseConfiguration();
+    const KConfigGroup general = globals()->group(QStringLiteral("General"));
+    QColor accent;
+    if (!general.readEntry("accentColorFromWallpaper", false)) {
+        accent = general.readEntry("AccentColor", QColor());
+    }
+    if (!accent.isValid()) {
+        // Plasma tints the scheme's focus decoration with the accent (wallpaper accents included).
+        accent = globals()->group(QStringLiteral("Colors:View")).readEntry("DecorationFocus", QColor());
+    }
+    m_accent = accent;
     Q_EMIT changed();
 }
 
@@ -126,6 +152,9 @@ QColor Theme::tertiaryText() const
 
 QColor Theme::accent() const
 {
+    if (m_accent.isValid()) {
+        return m_accent;
+    }
     const QColor h = QApplication::palette().color(QPalette::Active, QPalette::Highlight);
     return h.isValid() ? h : (m_dark ? QColor(10, 132, 255) : QColor(0, 122, 255));
 }

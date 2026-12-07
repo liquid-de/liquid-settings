@@ -472,14 +472,15 @@ void ColorDots::setCurrentIndex(int index)
 
 QSize ColorDots::sizeHint() const
 {
-    return QSize(int(m_items.size()) * 34, 24 + 4 + QFontMetrics(smaller(font())).height());
+    // The selected dot's label hangs below it; the same space above keeps the dots centred in the row.
+    return QSize(int(m_items.size()) * 34, 26 + 2 * (4 + QFontMetrics(smaller(font())).height()));
 }
 
 QRectF ColorDots::dotRect(int i) const
 {
     const qreal step = 34;
     const qreal x0 = width() - m_items.size() * step;
-    return QRectF(x0 + i * step + 6, 2, 22, 22);
+    return QRectF(x0 + i * step + 6, (height() - 22) / 2.0, 22, 22);
 }
 
 void ColorDots::paintEvent(QPaintEvent *)
