@@ -17,6 +17,7 @@
 #include <QDBusVariant>
 #include <QDir>
 #include <QFileDialog>
+#include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -50,6 +51,22 @@ QDBusMessage daemonCall(const QString &method, const QVariantList &args = {})
 void setOption(const QString &key, const QVariant &value)
 {
     QDBusConnection::sessionBus().asyncCall(daemonCall(QStringLiteral("SetOption"), {key, QVariant::fromValue(QDBusVariant(value))}));
+}
+
+// text as a QR code with a white margin all around, so phones read it on a dark page.
+QPixmap qrPixmap(const QString &text, qreal dpr)
+{
+    auto qr = Prison::Barcode::create(Prison::QRCode);
+    if (!qr || text.isEmpty())
+        return {};
+    qr->setData(text);
+    const QImage img = qr->toImage(QSizeF(240, 240) * dpr);
+    QImage framed(img.size() + QSize(32, 32) * dpr, QImage::Format_RGB32);
+    framed.fill(Qt::white);
+    QPainter(&framed).drawImage(QPointF(16 * dpr, 16 * dpr), img);
+    QPixmap pm = QPixmap::fromImage(framed);
+    pm.setDevicePixelRatio(dpr);
+    return pm;
 }
 
 QString ago(qint64 ms)
@@ -115,21 +132,11 @@ public:
             m_link = reply.arguments().value(0).toString();
             m_copy->setEnabled(!m_link.isEmpty());
             m_copy->setText(i18n("Copy Link"));
-            auto qr = Prison::Barcode::create(Prison::QRCode);
-            if (!qr || m_link.isEmpty()) {
+            const QPixmap pm = qrPixmap(m_link, devicePixelRatioF());
+            if (pm.isNull())
                 m_qr->setText(i18n("TideDrop isn't set up on this computer."));
-                return;
-            }
-            qr->setData(m_link);
-            const qreal dpr = devicePixelRatioF();
-            QImage img = qr->toImage(QSizeF(240, 240) * dpr);
-            // White margin all around so phones read it on a dark page.
-            QImage framed(img.size() + QSize(32, 32) * dpr, QImage::Format_RGB32);
-            framed.fill(Qt::white);
-            QPainter(&framed).drawImage(QPointF(16 * dpr, 16 * dpr), img);
-            QPixmap pm = QPixmap::fromImage(framed);
-            pm.setDevicePixelRatio(dpr);
-            m_qr->setPixmap(pm);
+            else
+                m_qr->setPixmap(pm);
         });
     }
 
@@ -151,7 +158,62 @@ public:
                      "server deletes each item once your devices have it."));
 
         // ---- not set up
-        m_joinHeading = addHeading(i18n("Join Your Devices"));
+        // Pair with a phone that's already set up: it scans this code, then both show a PIN.
+        m_phoneHeading = addHeading(i18n("Pair with Your Phone"));
+        m_phone = addCard();
+        m_phoneHelp = Controls::secondaryLabel(i18n("On your phone, open TideDrop, tap Add a Computer and scan this code."));
+        m_phoneHelp->setWordWrap(true);
+        m_phoneHelp->setAlignment(Qt::AlignCenter);
+        m_phone->addWidget(m_phoneHelp, false);
+        m_phoneQr = new QLabel;
+        m_phoneQr->setAlignment(Qt::AlignCenter);
+        m_phone->addWidget(m_phoneQr, false);
+        m_phonePinHelp = new QLabel(i18n("Your phone now shows a PIN. Pair only if it's this one:"));
+        m_phonePinHelp->setWordWrap(true);
+        m_phonePinHelp->setAlignment(Qt::AlignCenter);
+        m_phone->addWidget(m_phonePinHelp, false);
+        m_phonePin = new QLabel;
+        m_phonePin->setAlignment(Qt::AlignCenter);
+        QFont big = m_phonePin->font();
+        big.setPointSizeF(big.pointSizeF() * 2.6);
+        big.setBold(true);
+        big.setLetterSpacing(QFont::PercentageSpacing, 115);
+        m_phonePin->setFont(big);
+        m_phone->addWidget(m_phonePin, false);
+        auto *different = Controls::button(i18n("It's Different"));
+        auto *pair = Controls::button(i18n("Pair"), nullptr, true);
+        m_phonePinButtons = new QWidget;
+        auto *pinButtons = new QHBoxLayout(m_phonePinButtons);
+        pinButtons->setContentsMargins(0, 0, 0, 0);
+        pinButtons->addStretch();
+        pinButtons->addWidget(different);
+        pinButtons->addWidget(pair);
+        pinButtons->addStretch();
+        m_phone->addWidget(m_phonePinButtons, false);
+        m_phoneStatus = Controls::secondaryLabel(QString());
+        m_phoneStatus->setAlignment(Qt::AlignCenter);
+        m_phoneStatus->setWordWrap(true);
+        m_phone->addWidget(m_phoneStatus, false);
+        m_phoneServer = Controls::field();
+        m_phoneServer->setPlaceholderText(QStringLiteral("tidedrop.example.com"));
+        m_phoneServer->setMinimumWidth(220);
+        auto *showCode = Controls::button(i18n("Show Code"));
+        m_phone->addRow(i18n("Server"), Controls::hbox({m_phoneServer, showCode}));
+        connect(showCode, &QPushButton::clicked, this, [this] {
+            startPhoneJoin(m_phoneServer->text().trimmed());
+        });
+        connect(m_phoneServer, &QLineEdit::returnPressed, showCode, &QPushButton::click);
+        connect(pair, &QPushButton::clicked, this, [this] {
+            run(daemonCall(QStringLiteral("AcceptPhoneJoin")));
+        });
+        connect(different, &QPushButton::clicked, this, [this] {
+            // Someone else may have answered the code first: throw their key away.
+            startPhoneJoin(QString());
+            m_message->setText(i18n("Nothing was set up. Scan the new code with your phone."));
+            m_message->show();
+        });
+
+        m_joinHeading = addHeading(i18n("Join with a Link"));
         m_join = addCard({}, i18n("On a device that's already set up, choose Add Device in TideDrop and copy its link."));
         m_link = Controls::field();
         m_link->setPlaceholderText(QStringLiteral("https://…/#pair=…"));
@@ -261,6 +323,8 @@ public:
         connect(m_signals, &TideDropSignals::daemonChanged, this, [this](const QString &what) {
             if (what == QLatin1String("status") || what == QLatin1String("devices"))
                 refresh();
+            else if (what == QLatin1String("phonejoin"))
+                refreshPhoneJoin();
         });
         auto *watcher = new QDBusServiceWatcher(Service, bus, QDBusServiceWatcher::WatchForOwnerChange, this);
         connect(watcher, &QDBusServiceWatcher::serviceOwnerChanged, this, [this] {
@@ -282,7 +346,77 @@ public:
         refresh();
     }
 
+    ~TideDropPage() override
+    {
+        if (m_phoneJoinStarted)
+            QDBusConnection::sessionBus().asyncCall(daemonCall(QStringLiteral("CancelPhoneJoin")));
+    }
+
+protected:
+    void hideEvent(QHideEvent *e) override
+    {
+        // The code is only good while it's on screen. (The daemon also drops it when this app quits.)
+        if (m_phoneJoinStarted) {
+            m_phoneJoinStarted = false;
+            QDBusConnection::sessionBus().asyncCall(daemonCall(QStringLiteral("CancelPhoneJoin")));
+        }
+        SettingsPage::hideEvent(e);
+    }
+    void showEvent(QShowEvent *e) override
+    {
+        SettingsPage::showEvent(e);
+        showMode();
+    }
+
 private:
+    // Shows a new code; an empty server means the one the daemon used last (or its default).
+    void startPhoneJoin(const QString &server)
+    {
+        m_message->hide();
+        m_phoneJoinStarted = true;
+        Sys::call(daemonCall(QStringLiteral("StartPhoneJoin"), {server}), this, [this](const QDBusMessage &reply) {
+            const QJsonObject r = QJsonDocument::fromJson(reply.arguments().value(0).toString().toUtf8()).object();
+            const QString error = reply.type() == QDBusMessage::ErrorMessage ? i18n("TideDrop on this computer is too old to pair with a phone.")
+                                                                             : r.value(QStringLiteral("error")).toString();
+            if (!error.isEmpty()) {
+                m_phoneStatus->setText(error);
+                m_phoneQr->hide();
+                m_phoneHelp->hide();
+            }
+            refreshPhoneJoin();
+        });
+    }
+
+    void refreshPhoneJoin()
+    {
+        Sys::call(daemonCall(QStringLiteral("PhoneJoinStatus")), this, [this](const QDBusMessage &reply) {
+            if (reply.type() == QDBusMessage::ErrorMessage)
+                return;
+            const QJsonObject j = QJsonDocument::fromJson(reply.arguments().value(0).toString().toUtf8()).object();
+            const QString state = j.value(QStringLiteral("state")).toString();
+            const bool waiting = state == QLatin1String("waiting");
+            const bool needPin = state == QLatin1String("needpin");
+            const QString link = j.value(QStringLiteral("link")).toString();
+            if (waiting && link != m_phoneLink) {
+                m_phoneLink = link;
+                m_phoneQr->setPixmap(qrPixmap(link, devicePixelRatioF()));
+            }
+            m_phoneQr->setVisible(waiting);
+            m_phoneHelp->setVisible(waiting);
+            for (QWidget *w : std::initializer_list<QWidget *>{m_phonePinHelp, m_phonePin, m_phonePinButtons})
+                w->setVisible(needPin);
+            const QString pin = j.value(QStringLiteral("pin")).toString();
+            m_phonePin->setText(pin.size() == 6 ? pin.left(3) + QLatin1Char(' ') + pin.mid(3) : pin);
+            m_phoneStatus->setText(waiting ? i18n("Waiting for your phone…")
+                                           : state == QLatin1String("failed") ? j.value(QStringLiteral("error")).toString()
+                                                                              : QString());
+            if (!m_phoneServer->hasFocus())
+                m_phoneServer->setText(j.value(QStringLiteral("server")).toString());
+            if (state == QLatin1String("idle") && m_phoneJoinStarted && isVisible() && !configured())
+                startPhoneJoin(QString()); // the code went away (the daemon restarted, say): show a new one
+        });
+    }
+
     bool configured() const
     {
         return m_status.value(QStringLiteral("configured")).toBool();
@@ -318,8 +452,11 @@ private:
     {
         const bool setUp = m_running && configured();
         const bool needsSetup = m_running && !configured() && m_status.value(QStringLiteral("state")).toString() != QLatin1String("loading");
-        for (QWidget *w : std::initializer_list<QWidget *>{m_joinHeading, m_join, m_createHeading, m_create})
+        for (QWidget *w : std::initializer_list<QWidget *>{m_phoneHeading, m_phone, m_joinHeading, m_join, m_createHeading, m_create})
             w->setVisible(needsSetup);
+        // Straight away, so opening this page and scanning is all it takes.
+        if (needsSetup && isVisible() && !m_phoneJoinStarted)
+            startPhoneJoin(QString());
         for (QWidget *w : std::initializer_list<QWidget *>{m_autoHeading, m_auto, m_devicesHeading, m_devices, m_thisHeading, m_this,
                                                            m_serverHeading, m_serverCard})
             w->setVisible(setUp);
@@ -408,6 +545,12 @@ private:
     QJsonArray m_deviceList;
     bool m_running = false;
 
+    QLabel *m_phoneHeading, *m_phoneHelp, *m_phoneQr, *m_phonePinHelp, *m_phonePin, *m_phoneStatus;
+    QWidget *m_phonePinButtons;
+    QLineEdit *m_phoneServer;
+    QString m_phoneLink;
+    bool m_phoneJoinStarted = false;
+    Card *m_phone;
     QLabel *m_joinHeading, *m_createHeading, *m_autoHeading, *m_devicesHeading, *m_thisHeading, *m_serverHeading;
     Card *m_join, *m_create, *m_main, *m_auto, *m_devices, *m_this, *m_serverCard;
     QLineEdit *m_link, *m_server, *m_token, *m_name;
