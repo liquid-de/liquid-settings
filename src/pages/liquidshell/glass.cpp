@@ -72,7 +72,8 @@ QList<Param> motionParams()
         return i18nc("milliseconds", "%1 ms", v);
     };
     return {
-        {"PopupAnimationDuration", 200, 50, 800, 1, i18n("Popup animation"), i18n("Top bar popups fading and dropping in"), ms},
+        {"PopupSpringDuration", 380, 150, 1000, 1, i18n("Popup spring"), i18n("Top bar popups growing out of the bar and settling"), ms},
+        {"PopupAnimationDuration", 200, 50, 800, 1, i18n("Popup animation"), i18n("Top bar popups fading and dropping in, with the spring off"), ms},
         {"NotificationAnimationDuration", 420, 100, 1200, 1, i18n("Notification animation"), {}, ms},
     };
 }
@@ -242,7 +243,10 @@ public:
             c.setAlpha(a);
             writeTint(c);
         });
-        addSection(i18n("Motion"), motionParams());
+        Card *motion = addSection(i18n("Motion"), motionParams());
+        m_spring = motion->addSwitch(i18n("Spring popups"),
+                                     i18n("Top bar popups grow out of the bar with a little bounce. Off: they fade and drop in."));
+        Binding::bind(m_spring, effectKey("PopupSpring", true), m_reload);
 
         auto *reset = Controls::button(i18n("Restore Defaults"));
         connect(reset, &QPushButton::clicked, this, &GlassPage::resetAll);
@@ -333,6 +337,8 @@ private:
             effectKey(p.key, p.def).reset();
         }
         effectKey("Tint", QColor()).reset();
+        effectKey("PopupSpring", true).reset();
+        m_spring->setCheckedSilently(true);
         for (const auto &[slider, p] : std::as_const(m_sliders)) {
             slider->setValue(int(std::lround(p.def * p.scale)));
         }
@@ -345,6 +351,7 @@ private:
 
     GlassPreview *m_preview;
     Switch *m_enabled;
+    Switch *m_spring;
     QPushButton *m_tintButton;
     Slider *m_tintStrength;
     Reload m_reload;
@@ -359,7 +366,7 @@ LIQUID_SETTINGS_PAGE(GlassPage, [] {
     i.tint = QColor(90, 200, 250);
     i.category = Category::Desktop;
     i.order = 20;
-    i.keywords = {i18n("Glass"), i18n("Refraction"), i18n("Blur"), i18n("Tint"), i18n("Corner radius"), i18n("Squircle"), i18n("Highlight"),
+    i.keywords = {i18n("Glass"), i18n("Spring"), i18n("Popup animation"), i18n("Animation"), i18n("Refraction"), i18n("Blur"), i18n("Tint"), i18n("Corner radius"), i18n("Squircle"), i18n("Highlight"),
                   i18n("Effect"), QStringLiteral("liquidglass")};
     i.available = [] {
         // Only when liquid-shell's effect is installed or configured.
