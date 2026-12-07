@@ -164,6 +164,14 @@ public:
             QDir().mkpath(QFileInfo(autostartPath()).path());
             QFile::copy(source, autostartPath());
         });
+        // Icon size; the dock's height follows it (icon plus padding). Shrunk further if the
+        // icons wouldn't fit the screen's width. Keep the range and default in step with
+        // liquid-dock (dockbackend.cpp).
+        auto *size = dock->addSlider(i18n("Size"), 32, 128, i18n("Icon size; the dock's height follows it"));
+        size->setFormatter([](int v) {
+            return i18nc("pixels", "%1 px", v);
+        });
+        Binding::bind(size, LiquidShell::dockKey("IconSize", 64));
         Binding::bind(dock->addSwitch(i18n("Automatically hide the dock"), i18n("Slides away while a window overlaps it")),
                       effectKey("DodgeWindows", true), reload);
         Binding::bind(dock->addSwitch(i18n("Show the dock at the bottom edge"), i18n("Pointing at the bottom of the screen brings a hidden dock back")),
@@ -245,6 +253,6 @@ LIQUID_SETTINGS_PAGE(DockPage, [] {
     i.category = Category::Desktop;
     i.order = 10;
     i.keywords = {i18n("Dock"), QStringLiteral("liquid-dock"), i18n("Hide"), i18n("Hot corners"), i18n("Screen edges"), i18n("Maximize"), i18n("Fill"),
-                  i18n("Autostart dock")};
+                  i18n("Autostart dock"), i18n("Size"), i18n("Height"), i18n("Icon size")};
     return i;
 })
