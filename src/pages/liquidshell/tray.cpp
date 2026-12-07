@@ -10,10 +10,12 @@
 
 #include <QDBusArgument>
 #include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDBusVariant>
 #include <QDirIterator>
+#include <QFile>
 #include <QFileInfo>
 #include <QImage>
 #include <QLabel>
@@ -25,7 +27,7 @@
 
 // Tray Icons: other apps' icons in the top bar (StatusNotifierItems). The bar reads [Tray] in
 // liquidshellrc and follows it live (KConfigWatcher), so writing with KConfig::Notify is enough.
-// Apps are named by their StatusNotifierItem Id, which stays the same across restarts.
+// Apps are named by their StatusNotifierItem Id, made stable across restarts by trayId().
 namespace
 {
 const QString s_watcherService = QStringLiteral("org.kde.StatusNotifierWatcher");
@@ -57,6 +59,26 @@ void writeList(const char *key, const QStringList &value)
     KConfigGroup g = trayGroup(&keep);
     g.writeEntry(key, value, KConfig::Notify);
     g.sync();
+}
+
+// Some tray libraries put the process ID in the Id (Go's systray: "systray_<pid>"), so the app
+// would be a new one on every launch. There the number is swapped for the program's name.
+// The bar does the same (liquid-shell's topbar/plugin/trayitems.cpp), and it merges the entries
+// earlier launches left in [Tray]: keep the two alike.
+QString trayId(const QString &id, uint pid)
+{
+    const QString number = QString::number(pid);
+    if (pid == 0 || !id.endsWith(number) || (id.size() > number.size() && id.at(id.size() - number.size() - 1).isDigit())) {
+        return id;
+    }
+    QString program = QFileInfo(QFile::symLinkTarget(QStringLiteral("/proc/%1/exe").arg(pid))).fileName();
+    if (program.isEmpty()) {
+        QFile comm(QStringLiteral("/proc/%1/comm").arg(pid));
+        if (comm.open(QIODevice::ReadOnly)) {
+            program = QString::fromLocal8Bit(comm.readAll()).trimmed();
+        }
+    }
+    return program.isEmpty() ? id : id.chopped(number.size()) + program;
 }
 
 // a(iiay): images as ARGB32 in network byte order. Takes the largest. (As in liquid-shell's
@@ -224,16 +246,19 @@ private:
         QDBusMessage call = QDBusMessage::createMethodCall(service, path, s_propertiesInterface, QStringLiteral("GetAll"));
         call << s_itemInterface;
         auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call, 2000), this);
-        connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, position, generation](QDBusPendingCallWatcher *w) {
+        connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, service, position, generation](QDBusPendingCallWatcher *w) {
             w->deleteLater();
             const QDBusPendingReply<QVariantMap> reply = *w;
             if (generation != m_generation || !reply.isValid()) {
                 return;
             }
             const QVariantMap p = reply.value();
-            const QString id = p.value(QStringLiteral("Id")).toString();
+            QString id = p.value(QStringLiteral("Id")).toString();
             if (id.isEmpty()) {
                 return;
+            }
+            if (id.back().isDigit()) {
+                id = trayId(id, QDBusConnection::sessionBus().interface()->servicePid(service).value());
             }
             App app;
             app.title = p.value(QStringLiteral("Title")).toString();
