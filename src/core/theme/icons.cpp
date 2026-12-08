@@ -81,4 +81,25 @@ QIcon glyph(const QString &rawName)
     cache.insert(rawName, icon);
     return icon;
 }
+
+static QString tileGlyphPath(const QString &rawName)
+{
+    QString name = rawName;
+    if (name.endsWith(QLatin1String("-symbolic"))) {
+        name.chop(9);
+    }
+    const QString path = QStringLiteral(":/liquidsettings/glyphs/") + name + QStringLiteral(".svg");
+    return QFile::exists(path) ? path : QString();
+}
+
+bool hasTileGlyph(const QString &name)
+{
+    return !tileGlyphPath(name).isEmpty();
+}
+
+QIcon tileGlyph(const QString &rawName)
+{
+    const QString path = tileGlyphPath(rawName);
+    return path.isEmpty() ? glyph(rawName) : QIcon(path);
+}
 }

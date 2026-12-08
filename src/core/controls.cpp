@@ -106,9 +106,11 @@ void IconTile::paint(QPainter *p, const QRectF &rect, const QString &icon, const
     p->setPen(QPen(QColor(0, 0, 0, 30), 0.5));
     p->setBrush(Qt::NoBrush);
     p->drawRoundedRect(rect.adjusted(0.25, 0.25, -0.25, -0.25), r, r);
-    const int s = std::max(8, int(std::round(rect.width() * 0.64)));
+    // Bundled glyphs fill most of the tile, like macOS's; theme icons bring their own padding.
+    const qreal scale = Icons::hasTileGlyph(icon) ? 0.86 : 0.64;
+    const int s = std::max(8, int(std::round(rect.width() * scale)));
     const qreal dpr = p->device() ? p->device()->devicePixelRatioF() : qApp->devicePixelRatio();
-    QIcon ic = Icons::glyph(icon);
+    QIcon ic = Icons::tileGlyph(icon);
     if (ic.isNull()) {
         ic = Icons::glyph(QStringLiteral("configure"));
     }
