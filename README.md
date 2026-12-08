@@ -183,6 +183,13 @@ K_PLUGIN_CLASS_WITH_JSON(HelloPage, "hello.json")
 Categories: `Account`, `Connectivity`, `Notifications`, `System`, `Desktop`, `Windows`,
 `Input`, `Other`.
 
+Icons: pages, sub-pages, rows and heroes name their icon like a freedesktop icon
+(`face-smile`, `help-about`). Liquid Settings bundles a library of macOS-style glyphs for these
+in `src/core/theme/glyphs/`, drawn white on the tile's tint, so tiles look the same whatever
+icon theme is installed. Pick a name from that folder when you can. Any other name falls back
+to Breeze's monochrome icon, or the active theme's, which looks smaller on the tile.
+`Icons::hasTileGlyph(name)` (`theme/icons.h`) tells you whether a name is bundled.
+
 Out of tree:
 
 ```cmake
@@ -202,7 +209,8 @@ LIQUID_SETTINGS_PLUGIN_PATH=build/plugins/example/liquidsettings build/bin/liqui
 `ctest --test-dir build` (configure with `-DBUILD_TESTING=ON`). The tests run offscreen with
 Qt's test-mode config directory, so they never touch your real settings:
 
-- `registrytest`: ids are unique, metadata is complete, and the example plugin loads.
+- `registrytest`: ids are unique, metadata is complete, every page and sub-page icon has a
+  bundled glyph, and the example plugin loads.
 - `bindingtest`: controls round-trip to a config file, with nothing written on load.
 - `pagesmoketest`: every page and sub-page opens without writing config.
 - `searchtest`: keywords find the right pages ("dark" → Appearance, "plymouth" → Boot Splash…).
@@ -234,9 +242,8 @@ Not in this version yet:
 - **Software Update**: Arch news before updating, pacnew/orphan handling in the app
 - **Fonts**: forced DPI
 - **Wi-Fi**: hotspot, hidden networks, enterprise (802.1X) sign-in inside the app
-- **Liquid Dock**: icon size, magnification and position. The dock doesn't read these settings
-  yet, so they need support in liquid-shell first.
-- **Icons**: fix the icons for the apps and use an icon library in example.
+- **Liquid Dock**: magnification and position (icon size is done). The dock doesn't read these
+  settings yet, so they need support in liquid-shell first.
 
 ## License
 

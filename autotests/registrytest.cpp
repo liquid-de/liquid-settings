@@ -1,5 +1,6 @@
 #include "page.h"
 #include "registry.h"
+#include "theme/icons.h"
 
 #include <QStandardPaths>
 #include <QTest>
@@ -24,10 +25,14 @@ private Q_SLOTS:
             ids.insert(p.id);
             QVERIFY2(!p.name.isEmpty(), qPrintable(p.id));
             QVERIFY2(!p.icon.isEmpty(), qPrintable(p.id));
+            // Every built-in tile uses a bundled glyph, so the sidebar looks the same whatever
+            // icon theme is installed.
+            QVERIFY2(Icons::hasTileGlyph(p.icon), qPrintable(p.id + QStringLiteral(": no bundled glyph ") + p.icon));
             QVERIFY2(p.create, qPrintable(p.id));
             QSet<QString> sub;
             for (const SubPageInfo &s : p.subPages) {
                 QVERIFY2(!s.id.isEmpty() && !s.name.isEmpty(), qPrintable(p.id));
+                QVERIFY2(Icons::hasTileGlyph(s.icon), qPrintable(p.id + QLatin1Char('/') + s.id + QStringLiteral(": no bundled glyph ") + s.icon));
                 QVERIFY2(!sub.contains(s.id), qPrintable(p.id + QLatin1Char('/') + s.id));
                 sub.insert(s.id);
             }
@@ -57,6 +62,8 @@ private Q_SLOTS:
         QVERIFY(hello);
         QCOMPARE(hello->name, QStringLiteral("Hello"));
         QCOMPARE(hello->icon, QStringLiteral("face-smile"));
+        QVERIFY(Icons::hasTileGlyph(hello->icon));
+        QVERIFY(Icons::hasTileGlyph(hello->subPages.constFirst().icon));
         QCOMPARE(hello->tint, QColor(0xff, 0x95, 0x00));
         QCOMPARE(hello->category, Category::Other);
         QVERIFY(hello->keywords.contains(QStringLiteral("Greeting")));

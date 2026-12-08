@@ -16,7 +16,10 @@ public:
     HelloPage(QObject *parent, const KPluginMetaData &, const QVariantList &)
         : SettingsPage(qobject_cast<QWidget *>(parent))
     {
-        addHero(QStringLiteral("face-smile"), QColor(255, 149, 0), i18n("Hello"), i18n("This pane comes from a plugin."));
+        // Icon names come from Liquid Settings' bundled glyph library (src/core/theme/glyphs,
+        // named like freedesktop icons), drawn white on the tint. A name that isn't bundled
+        // falls back to the Breeze/theme icon, which looks smaller and less consistent.
+        addHero(QStringLiteral("face-smile"),QColor(255, 149, 0), i18n("Hello"), i18n("This pane comes from a plugin."));
 
         Card *card = addCard(i18n("Settings"));
         // Bound to ~/.config/liquid-settings-hellorc; applies as soon as it changes.

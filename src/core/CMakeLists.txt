@@ -28,6 +28,7 @@ qt_add_resources(LiquidSettingsCore "glyphs"
         theme/glyphs/contrast.svg
         theme/glyphs/dialog-warning.svg
         theme/glyphs/document-open.svg
+        theme/glyphs/face-smile.svg
         theme/glyphs/games-config-theme.svg
         theme/glyphs/globe.svg
         theme/glyphs/help-about.svg
