@@ -1,5 +1,6 @@
 #include "page.h"
 #include "registry.h"
+#include "system.h"
 
 #include <QDirIterator>
 #include <QFileInfo>
@@ -69,6 +70,21 @@ private Q_SLOTS:
         for (auto it = after.cbegin(); it != after.cend(); ++it) {
             QVERIFY2(before.value(it.key()) == it.value(), qPrintable(id + QStringLiteral(" wrote ") + it.key()));
         }
+    }
+
+    // A page closed while one of its commands still runs must not get the result: it would
+    // arrive on a half-destroyed page (Storage's paccache dry run crashed this way).
+    void closedWhileRunning()
+    {
+        bool called = false;
+        auto *page = new QWidget;
+        Sys::run(QStringLiteral("sleep"), {QStringLiteral("0.3")}, page, [&called](int, const QString &, const QString &) {
+            called = true;
+        });
+        QTest::qWait(50);
+        delete page;
+        QTest::qWait(500);
+        QVERIFY(!called);
     }
 };
 

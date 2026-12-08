@@ -28,6 +28,7 @@ qt_add_resources(LiquidSettingsCore "glyphs"
         theme/glyphs/contrast.svg
         theme/glyphs/dialog-warning.svg
         theme/glyphs/document-open.svg
+        theme/glyphs/drive-harddisk.svg
         theme/glyphs/face-smile.svg
         theme/glyphs/games-config-theme.svg
         theme/glyphs/globe.svg
@@ -64,6 +65,7 @@ qt_add_resources(LiquidSettingsCore "glyphs"
         theme/glyphs/update-medium.svg
         theme/glyphs/update-none.svg
         theme/glyphs/user-identity.svg
+        theme/glyphs/user-trash.svg
         theme/glyphs/utilities-terminal.svg
         theme/glyphs/view-calendar.svg
         theme/glyphs/view-grid.svg

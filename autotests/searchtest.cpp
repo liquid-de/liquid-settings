@@ -36,6 +36,8 @@ private Q_SLOTS:
         QTest::newRow("zoom") << QStringLiteral("zoom") << QStringLiteral("accessibility");
         QTest::newRow("sticky keys") << QStringLiteral("sticky keys") << QStringLiteral("accessibility");
         QTest::newRow("anti-aliasing") << QStringLiteral("anti-aliasing") << QStringLiteral("appearance");
+        QTest::newRow("trash") << QStringLiteral("trash") << QStringLiteral("general/storage");
+        QTest::newRow("disk space") << QStringLiteral("disk space") << QStringLiteral("general/storage");
     }
 
     void search()

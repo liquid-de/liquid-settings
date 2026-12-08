@@ -11,7 +11,6 @@
 #include <QDBusReply>
 #include <QDBusVariant>
 #include <QFile>
-#include <QPointer>
 #include <QProcess>
 #include <QStandardPaths>
 
@@ -96,8 +95,16 @@ void setProperty(const QString &service, const QString &path, const QString &ifa
 
 void run(const QString &program, const QStringList &args, QObject *context, std::function<void(int, const QString &, const QString &)> done)
 {
-    auto *p = new QProcess(context);
-    QPointer<QObject> guard(context);
+    // Not a child of `context`: a QWidget deletes its children before QObject disconnects
+    // them, so a process still running then would call `done` on a half-destroyed page.
+    auto *p = new QProcess;
+    if (context) {
+        QObject::connect(context, &QObject::destroyed, p, [p]() {
+            p->disconnect();
+            p->kill();
+            p->deleteLater();
+        });
+    }
     QObject::connect(p, &QProcess::finished, context, [p, done](int code, QProcess::ExitStatus status) {
         p->deleteLater();
         if (done) {

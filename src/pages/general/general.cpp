@@ -40,6 +40,9 @@ public:
         if (id == QLatin1String("about")) {
             return createAboutPage(this);
         }
+        if (id == QLatin1String("storage")) {
+            return createStoragePage(this);
+        }
         if (id == QLatin1String("software-update")) {
             return createSoftwareUpdatePage(this);
         }
@@ -74,6 +77,9 @@ LIQUID_SETTINGS_PAGE(GeneralPage, [] {
     i.subPages = {
         {QStringLiteral("about"), i18n("About"), QStringLiteral("help-about-symbolic"), QColor(142, 142, 147),
          {i18n("Hostname"), i18n("Computer name"), i18n("Processor"), i18n("CPU"), i18n("Memory"), i18n("Graphics"), i18n("Kernel"), i18n("Version"), i18n("Serial")}},
+        {QStringLiteral("storage"), i18n("Storage"), QStringLiteral("drive-harddisk"), QColor(142, 142, 147),
+         {i18n("Disk"), i18n("Disk space"), i18n("Free space"), i18n("Trash"), i18n("Empty Trash"), i18n("Cache"), i18n("Clean up"),
+          i18n("Orphan packages"), QStringLiteral("paccache")}},
         {QStringLiteral("software-update"), i18n("Software Update"), QStringLiteral("update-none"), QColor(142, 142, 147),
          {i18n("Updates"), i18n("Upgrade"), QStringLiteral("pacman"), QStringLiteral("arch-update"), QStringLiteral("cachy-update")}},
         {QStringLiteral("date-time"), i18n("Date & Time"), QStringLiteral("preferences-system-time"), QColor(142, 142, 147),

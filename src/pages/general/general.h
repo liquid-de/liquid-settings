@@ -11,3 +11,4 @@ SettingsPage *createDefaultAppsPage(QWidget *parent);
 SettingsPage *createBootSplashPage(QWidget *parent);
 SettingsPage *createDateTimePage(QWidget *parent);
 SettingsPage *createLanguageRegionPage(QWidget *parent);
+SettingsPage *createStoragePage(QWidget *parent);

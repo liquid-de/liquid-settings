@@ -3,6 +3,7 @@
 set(PAGES
     general/general.cpp
     general/about.cpp
+    general/storage.cpp
     general/softwareupdate.cpp
     general/updaterunner.cpp
     general/loginitems.cpp

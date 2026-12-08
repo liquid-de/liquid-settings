@@ -19,7 +19,7 @@ that anyone can ship.
 | | **TideDrop** | Shared clipboard with your other devices ([tidedropd](https://github.com/liquid-de/tidedrop)): set up or join, what's shared automatically, devices (Add Device QR code, remove), download folder, server, leave |
 | Notifications | **Notifications** | Do Not Disturb (with timers and automatic triggers), pop-up position/time, per-app settings |
 | | **Sound** | Output/input device and volume, alert volume and sound theme, volume feedback, >100 % |
-| System | **General** | About (hardware, OS, KDE versions, computer name) · Software Update (arch-update: installs repo, AUR and Flatpak updates in the app with live per-package status) · Date & Time (time zone, network time, set the clock; via timedated) · Language & Region (preferred languages, region, per-format overrides, 24-hour time; installs missing locales with a password) · Login Items & Services (autostart + systemd user units) · Default Apps · Boot Splash (Plymouth) |
+| System | **General** | About (hardware, OS, KDE versions, computer name) · Storage (how full each disk is, with a breakdown of the home disk; empty the Trash, delete app caches unused for a month, remove older package versions with paccache, review unneeded packages in a terminal) · Software Update (arch-update: installs repo, AUR and Flatpak updates in the app with live per-package status) · Date & Time (time zone, network time, set the clock; via timedated) · Language & Region (preferred languages, region, per-format overrides, 24-hour time; installs missing locales with a password) · Login Items & Services (autostart + systemd user units) · Default Apps · Boot Splash (Plymouth) |
 | | **Energy** | Turn off / dim the screen and sleep when inactive, screen-off delay when locked, power button, sleep mode, power mode (power-profiles-daemon); battery settings on laptops |
 | | **Lock Screen** | Lock when inactive, after waking and at login, password grace time |
 | | **Accessibility** | Zoom and magnifying glass, invert colours, colour filters, shake to find the pointer, sticky/slow/bounce keys, mouse keys, screen flash for alerts, screen reader (with Orca) |
@@ -217,7 +217,8 @@ Qt's test-mode config directory, so they never touch your real settings:
 - `navigationtest`: back/forward history, sub-page caching and deep links.
 - `updaterunnertest`: pacman/AUR output is parsed into the right per-package states.
 - `arrangementtest`: dragging a display snaps it edge to edge without overlaps.
-- `helperstest`: Energy's durations and Date & Time's time-zone labels.
+- `helperstest`: Energy's durations, Date & Time's time-zone labels, and Storage's size parsing,
+  disk filter and old-cache cleanup (on a temporary folder).
 - `fontconfigtest`: font rendering edits only its own rules in a real `fonts.conf` and leaves the
   rest byte for byte; an empty or missing file becomes a valid one.
 - `regiontest`: locale lists, the 24-hour format mapping (en_US ↔ en_GB), and the locale helper
@@ -232,7 +233,6 @@ Not in this version yet:
 - **Keyboard Shortcuts**: global shortcuts editor (kglobalaccel)
 - **Input Method**: fcitx5 / IBus and the Wayland virtual keyboard
 - **Privacy & Security**: firewall (ufw/firewalld), location, camera/microphone indicators
-- **Storage**: disk usage overview, Trash and cache cleanup
 - **Printers**: CUPS printers and default paper size
 - **Login screen**: plasma-login / SDDM theme and options
 - **Focus**: Do Not Disturb schedules and per-focus app rules
