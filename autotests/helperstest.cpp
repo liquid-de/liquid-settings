@@ -1,6 +1,7 @@
 #include "pages/energy/energy.h"
 #include "pages/general/datetime.h"
 #include "pages/general/storage.h"
+#include "pages/input/shortcuts.h"
 
 #include <QDir>
 #include <QFile>
@@ -10,7 +11,7 @@
 
 #include <cmath>
 
-// Helpers of the Energy, Date & Time and Storage pages.
+// Helpers of the Energy, Date & Time, Storage and Keyboard Shortcuts pages.
 class HelpersTest : public QObject
 {
     Q_OBJECT
@@ -97,6 +98,52 @@ private Q_SLOTS:
         QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("app/old"))));
         QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("app/deep/.hidden-old"))));
         QCOMPARE(Storage::measure(dir.path(), cutoff).total, 100);
+    }
+    void shortcuts()
+    {
+        using Shortcuts::Action;
+        const QKeySequence metaD(Qt::META | Qt::Key_D);
+        const QKeySequence ctrlF12(Qt::CTRL | Qt::Key_F12);
+        const QKeySequence metaE(Qt::META | Qt::Key_E);
+
+        QCOMPARE(Shortcuts::withPrimary({}, metaD), QList<QKeySequence>{metaD});
+        QCOMPARE(Shortcuts::withPrimary({metaD, ctrlF12}, metaE), (QList<QKeySequence>{metaE, ctrlF12}));
+        QCOMPARE(Shortcuts::withPrimary({metaD, ctrlF12}, QKeySequence()), QList<QKeySequence>{ctrlF12});
+        QCOMPARE(Shortcuts::withPrimary({metaD, ctrlF12}, ctrlF12), QList<QKeySequence>{ctrlF12}); // no duplicate
+        QCOMPARE(Shortcuts::withPrimary({metaD}, QKeySequence()), QList<QKeySequence>{});
+
+        const Action desktop{QStringLiteral("kwin"), QStringLiteral("KWin"), QStringLiteral("Show Desktop"), QStringLiteral("Peek at Desktop"),
+                             {metaD}, {metaD}};
+        const Action changed{QStringLiteral("kwin"), QStringLiteral("KWin"), QStringLiteral("Overview"), QStringLiteral("Toggle Overview"),
+                             {metaE}, {QKeySequence(Qt::META | Qt::Key_W)}};
+        const Action shot{QStringLiteral("org_kde_spectacle_desktop"), QStringLiteral("Spectacle"), QStringLiteral("RectangularRegionScreenShot"),
+                          QStringLiteral("Capture Rectangular Region"), {}, {}};
+        QVERIFY(Shortcuts::isDefault(desktop));
+        QVERIFY(!Shortcuts::isDefault(changed));
+        QVERIFY(Shortcuts::isDefault(shot));
+        QCOMPARE(Shortcuts::actionId(desktop),
+                 (QStringList{QStringLiteral("kwin"), QStringLiteral("Show Desktop"), QStringLiteral("KWin"), QStringLiteral("Peek at Desktop")}));
+        QCOMPARE(Shortcuts::keysText({}), QString());
+        QCOMPARE(Shortcuts::keysText({ctrlF12, QKeySequence()}), ctrlF12.toString(QKeySequence::NativeText));
+
+        const QList<Action> all{desktop, changed, shot};
+        const auto ids = [](const QList<Action> &list) {
+            QStringList out;
+            for (const Action &a : list)
+                out << a.id;
+            return out;
+        };
+        QCOMPARE(ids(Shortcuts::filter(all, QStringLiteral("desktop"))), QStringList{QStringLiteral("Show Desktop")});
+        QCOMPARE(ids(Shortcuts::filter(all, QStringLiteral("SPECTACLE region"))), QStringList{QStringLiteral("RectangularRegionScreenShot")});
+        QCOMPARE(ids(Shortcuts::filter(all, QStringLiteral("screenshot"))), QStringList{QStringLiteral("RectangularRegionScreenShot")});
+        QCOMPARE(ids(Shortcuts::filter(all, QStringLiteral("meta+e"))), QStringList{QStringLiteral("Overview")});
+        QCOMPARE(Shortcuts::filter(all, QStringLiteral("  ")).size(), 3);
+        QVERIFY(Shortcuts::filter(all, QStringLiteral("zzq")).isEmpty());
+
+        QVERIFY(Shortcuts::componentLess(QStringLiteral("kwin"), QStringLiteral("KWin"), QStringLiteral("plasmashell"), QStringLiteral("Plasma Shell")));
+        QVERIFY(Shortcuts::componentLess(QStringLiteral("plasmashell"), QStringLiteral("Plasma Shell"), QStringLiteral("a"), QStringLiteral("Audio")));
+        QVERIFY(Shortcuts::componentLess(QStringLiteral("x"), QStringLiteral("audio"), QStringLiteral("y"), QStringLiteral("Beacon")));
+        QVERIFY(!Shortcuts::componentLess(QStringLiteral("y"), QStringLiteral("Beacon"), QStringLiteral("x"), QStringLiteral("audio")));
     }
 };
 

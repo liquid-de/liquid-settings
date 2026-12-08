@@ -37,6 +37,7 @@ private Q_SLOTS:
         QTest::newRow("sticky keys") << QStringLiteral("sticky keys") << QStringLiteral("accessibility");
         QTest::newRow("anti-aliasing") << QStringLiteral("anti-aliasing") << QStringLiteral("appearance");
         QTest::newRow("trash") << QStringLiteral("trash") << QStringLiteral("general/storage");
+        QTest::newRow("hotkeys") << QStringLiteral("hotkeys") << QStringLiteral("keyboard/shortcuts");
         QTest::newRow("disk space") << QStringLiteral("disk space") << QStringLiteral("general/storage");
     }
 

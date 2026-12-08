@@ -30,7 +30,7 @@ that anyone can ship.
 | | **Displays** | Resolution, refresh rate, scale, rotation, main display, brightness, VRR/HDR/WCG, drag-to-arrange (snaps edge to edge); risky changes revert after 15 s unless kept · Night Light (schedule, warmth with live preview, sunset/sunrise or custom times) |
 | | **Wallpaper** | Desktop wallpaper from installed packs and your folders, fill mode, lock screen |
 | Windows | **Window Management** | Virtual desktops, title-bar double-click, placement, focus, snapping & tiling, decoration theme, button side, border size, Xwayland scaling · Desktop Effects (on/off, and each effect's own settings behind its › button) · Window Rules |
-| Input | **Keyboard** | Key repeat, NumLock, input sources (XKB layouts), layout switching, Caps Lock and Compose keys |
+| Input | **Keyboard** | Key repeat, NumLock, input sources (XKB layouts), layout switching, Caps Lock and Compose keys · Keyboard Shortcuts (every global shortcut from kglobalaccel, per app or searched across all: record, clear, reset to default; conflicts offer to take the shortcut over) |
 | | **Mouse** / **Trackpad** | Tracking speed, acceleration, natural scrolling, left-handed, tap to click, secondary click, scroll speed (per device, via KWin) |
 
 Pages hide themselves when there is nothing to set (no Wi-Fi hardware, no trackpad, Liquid Shell
@@ -218,7 +218,8 @@ Qt's test-mode config directory, so they never touch your real settings:
 - `updaterunnertest`: pacman/AUR output is parsed into the right per-package states.
 - `arrangementtest`: dragging a display snaps it edge to edge without overlaps.
 - `helperstest`: Energy's durations, Date & Time's time-zone labels, and Storage's size parsing,
-  disk filter and old-cache cleanup (on a temporary folder).
+  disk filter and old-cache cleanup (on a temporary folder), and Keyboard Shortcuts' search,
+  default checks and key editing.
 - `fontconfigtest`: font rendering edits only its own rules in a real `fonts.conf` and leaves the
   rest byte for byte; an empty or missing file becomes a valid one.
 - `regiontest`: locale lists, the 24-hour format mapping (en_US ↔ en_GB), and the locale helper
@@ -230,7 +231,6 @@ Not in this version yet:
 
 - **Battery**: low-battery profile, lid action and charge limits (laptops only; this was built
   on a desktop, so only the AC and Battery screen/sleep settings are there)
-- **Keyboard Shortcuts**: global shortcuts editor (kglobalaccel)
 - **Input Method**: fcitx5 / IBus and the Wayland virtual keyboard
 - **Privacy & Security**: firewall (ufw/firewalld), location, camera/microphone indicators
 - **Printers**: CUPS printers and default paper size

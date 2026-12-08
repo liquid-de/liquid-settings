@@ -47,6 +47,7 @@ qt_add_resources(LiquidSettingsCore "glyphs"
         theme/glyphs/notifications.svg
         theme/glyphs/package.svg
         theme/glyphs/preferences-desktop-accessibility.svg
+        theme/glyphs/preferences-desktop-keyboard-shortcut.svg
         theme/glyphs/preferences-desktop-locale.svg
         theme/glyphs/preferences-desktop-theme-global.svg
         theme/glyphs/preferences-desktop-wallpaper.svg

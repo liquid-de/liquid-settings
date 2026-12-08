@@ -33,6 +33,7 @@ set(PAGES
     notifications/notifications.cpp
     windows/windows.cpp
     input/keyboard.cpp
+    input/shortcuts.cpp
     input/mouse.cpp
     users/users.cpp
 )

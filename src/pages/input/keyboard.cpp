@@ -1,6 +1,7 @@
 #include "binding.h"
 #include "controls.h"
 #include "registry.h"
+#include "shortcuts.h"
 
 #include <KLocalizedString>
 
@@ -113,6 +114,11 @@ public:
         auto *test = Controls::field();
         test->setPlaceholderText(i18n("Type here to test"));
         repeat->addWidget(test);
+
+        Card *shortcuts = addCard();
+        shortcuts->addNavRow(QStringLiteral("preferences-desktop-keyboard-shortcut"), QColor(142, 142, 147), i18n("Keyboard Shortcuts"), [this]() {
+            openSubPage(QStringLiteral("shortcuts"));
+        });
 
         addHeading(i18n("Input Sources"));
         m_layouts = addCard();
@@ -259,6 +265,11 @@ private:
         });
     }
 
+    SettingsPage *createSubPage(const QString &id) override
+    {
+        return id == QLatin1String("shortcuts") ? createShortcutsPage(this) : nullptr;
+    }
+
     QList<Layout> m_all;
     Card *m_layouts;
     PopupButton *m_switch;
@@ -275,5 +286,7 @@ LIQUID_SETTINGS_PAGE(KeyboardPage, [] {
     i.category = Category::Input;
     i.order = 0;
     i.keywords = {i18n("Layout"), i18n("Input sources"), i18n("Key repeat"), QStringLiteral("NumLock"), i18n("Caps Lock"), i18n("Compose"), QStringLiteral("XKB")};
+    i.subPages = {{QStringLiteral("shortcuts"), i18n("Keyboard Shortcuts"), QStringLiteral("preferences-desktop-keyboard-shortcut"), QColor(142, 142, 147),
+                   {i18n("Shortcuts"), i18n("Global shortcuts"), i18n("Hotkeys"), i18n("Key bindings"), QStringLiteral("kglobalaccel")}}};
     return i;
 })
