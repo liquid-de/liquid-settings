@@ -29,4 +29,13 @@ bool uses24h(const QString &name);
 // itself when it already does, en_GB / en_US for English, otherwise the first supported
 // locale of the same language (same territory first). Empty when there is none.
 QString timeLocaleFor(const QString &region, bool want24h, const QStringList &supported);
+
+// The LANGUAGE value for a preferred-languages list. English is every program's built-in
+// text, so few ship an en_US catalog: gettext would skip it and fall through to the next
+// language, or to the region's language that Plasma appends at login. A "C" right after the
+// first English entry stops the search there: {"en_US", "fi"} → "en_US:C:fi".
+QString languageEnv(const QStringList &languages);
+
+// The preferred-languages list in a LANGUAGE value, without the "C" stop: "en_US:C:fi" → {"en_US", "fi"}.
+QStringList parseLanguageEnv(const QString &value);
 }

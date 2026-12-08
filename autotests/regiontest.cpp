@@ -53,6 +53,16 @@ private Q_SLOTS:
         QVERIFY(Region::timeLocaleFor(QStringLiteral("fi_FI.UTF-8"), false, supported).isEmpty());
     }
 
+    void languageEnv()
+    {
+        QCOMPARE(Region::languageEnv({QStringLiteral("en_US")}), QStringLiteral("en_US:C"));
+        QCOMPARE(Region::languageEnv({QStringLiteral("en_US"), QStringLiteral("fi")}), QStringLiteral("en_US:C:fi"));
+        QCOMPARE(Region::languageEnv({QStringLiteral("fi"), QStringLiteral("en_GB"), QStringLiteral("en")}), QStringLiteral("fi:en_GB:C:en"));
+        QCOMPARE(Region::languageEnv({QStringLiteral("fi"), QStringLiteral("sv")}), QStringLiteral("fi:sv"));
+        QCOMPARE(Region::parseLanguageEnv(QStringLiteral("en_US:C:fi")), (QStringList{QStringLiteral("en_US"), QStringLiteral("fi")}));
+        QCOMPARE(Region::parseLanguageEnv(QStringLiteral("en_US")), QStringList{QStringLiteral("en_US")});
+    }
+
     void helperRejects_data()
     {
         QTest::addColumn<QString>("name");

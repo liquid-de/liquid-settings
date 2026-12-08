@@ -82,12 +82,18 @@ void MainWindow::buildUi()
     // Sidebar: search, account, sections.
     m_sidebarPanel = new SidebarPanel(m_root);
     auto *sl = new QVBoxLayout(m_sidebarPanel);
-    sl->setContentsMargins(10, 50, 10, 10);
+    // No right/bottom margin so the list's scrollbar sits flush against the panel edge
+    // and runs to the bottom; the list keeps that padding inside itself instead.
+    sl->setContentsMargins(10, 50, 0, 0);
     sl->setSpacing(8);
+    auto *header = new QVBoxLayout;
+    header->setContentsMargins(0, 0, 10, 0);
+    header->setSpacing(8);
+    sl->addLayout(header);
     m_search = Controls::searchField(m_sidebarPanel);
-    sl->addWidget(m_search);
+    header->addWidget(m_search);
     m_account = new AccountHeader(m_sidebarPanel);
-    sl->addWidget(m_account);
+    header->addWidget(m_account);
     m_sidebar = new Sidebar(m_sidebarPanel);
     sl->addWidget(m_sidebar, 1);
     m_account->setVisible(PageRegistry::page(QStringLiteral("users")) != nullptr);

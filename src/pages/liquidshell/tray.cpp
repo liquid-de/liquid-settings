@@ -13,6 +13,7 @@
 #include <QDBusConnectionInterface>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QDBusReply>
 #include <QDBusVariant>
 #include <QDirIterator>
 #include <QFile>
@@ -38,6 +39,23 @@ const QString s_propertiesInterface = QStringLiteral("org.freedesktop.DBus.Prope
 Cfg trayKey(const QString &key, const QVariant &def)
 {
     return Cfg{QStringLiteral("liquidshellrc"), QStringLiteral("Tray"), key, def};
+}
+
+// A system battery, as UPower's display device sees it (peripherals like a mouse aren't in it).
+// The bar's battery item is shown by default only then: keep this alike with liquid-shell's
+// topbar/plugin/powersource.cpp ([Tray] ShowBattery, ShowBatteryPercentage).
+bool hasSystemBattery()
+{
+    QDBusMessage msg = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.UPower"),
+                                                      QStringLiteral("/org/freedesktop/UPower/devices/DisplayDevice"),
+                                                      s_propertiesInterface,
+                                                      QStringLiteral("GetAll"));
+    msg << QStringLiteral("org.freedesktop.UPower.Device");
+    const QDBusReply<QVariantMap> reply = QDBusConnection::systemBus().call(msg, QDBus::Block, 1000);
+    if (!reply.isValid()) {
+        return false;
+    }
+    return reply.value().value(QStringLiteral("IsPresent")).toBool() && reply.value().value(QStringLiteral("Type")).toUInt() == 2;
 }
 
 KConfigGroup trayGroup(KSharedConfig::Ptr *keep)
@@ -182,6 +200,12 @@ public:
                       trayKey(QStringLiteral("Monochrome"), true));
         Binding::bind(look->addSwitch(i18n("Show idle apps"), i18n("Apps that say they have nothing to show right now")),
                       trayKey(QStringLiteral("ShowPassive"), false));
+        auto *battery = look->addSwitch(i18n("Show battery"), i18n("Its charge, and the power mode. Without a battery, a bolt for the power mode."));
+        Binding::bind(battery, trayKey(QStringLiteral("ShowBattery"), hasSystemBattery()));
+        auto *percentage = look->addSwitch(i18n("Show battery percentage"), i18n("Next to the battery symbol"));
+        Binding::bind(percentage, trayKey(QStringLiteral("ShowBatteryPercentage"), false));
+        percentage->setEnabled(battery->isChecked());
+        connect(battery, &Switch::toggled, percentage, &QWidget::setEnabled);
         auto *click = new SegmentedControl({i18n("Menu"), i18n("App")});
         look->addRow(i18n("Left click opens"), click, i18n("The middle button opens the other"));
         Binding::bind(click, trayKey(QStringLiteral("LeftClick"), QStringLiteral("menu")), {QStringLiteral("menu"), QStringLiteral("activate")});

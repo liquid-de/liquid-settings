@@ -13,6 +13,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QScrollBar>
 #include <QStandardItemModel>
 #include <QStyledItemDelegate>
 
@@ -129,6 +130,8 @@ void AccountHeader::leaveEvent(QEvent *)
 
 namespace
 {
+constexpr int kEdgePadding = 10;
+
 class SidebarDelegate : public QStyledItemDelegate
 {
 public:
@@ -191,6 +194,16 @@ Sidebar::Sidebar(QWidget *parent)
     viewport()->setAutoFillBackground(false);
     viewport()->setAttribute(Qt::WA_Hover);
     setUniformItemSizes(false);
+    // The panel gives the list no right/bottom margin so the scrollbar hugs the edge;
+    // keep the rows 10px from the right (the scrollbar fills that gap when shown) and
+    // let them scroll clear of the bottom edge.
+    auto updateMargins = [this]() {
+        const QScrollBar *sb = verticalScrollBar();
+        const int right = sb->maximum() > 0 ? std::max(0, kEdgePadding - sb->sizeHint().width()) : kEdgePadding;
+        setViewportMargins(0, 0, right, kEdgePadding);
+    };
+    connect(verticalScrollBar(), &QScrollBar::rangeChanged, this, updateMargins);
+    updateMargins();
     connect(Theme::self(), &Theme::changed, viewport(), qOverload<>(&QWidget::update));
     rebuild();
 }

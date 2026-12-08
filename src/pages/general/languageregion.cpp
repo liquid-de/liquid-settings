@@ -103,6 +103,27 @@ QString timeLocaleFor(const QString &region, bool want24h, const QStringList &su
     }
     return first;
 }
+
+QString languageEnv(const QStringList &languages)
+{
+    QStringList out;
+    bool stopped = false;
+    for (const QString &l : languages) {
+        out.append(l);
+        if (!stopped && (l == QLatin1String("en") || l.startsWith(QLatin1String("en_")))) {
+            out.append(QStringLiteral("C"));
+            stopped = true;
+        }
+    }
+    return out.join(QLatin1Char(':'));
+}
+
+QStringList parseLanguageEnv(const QString &value)
+{
+    QStringList out = value.split(QLatin1Char(':'), Qt::SkipEmptyParts);
+    out.removeAll(QStringLiteral("C"));
+    return out;
+}
 }
 
 namespace
@@ -266,7 +287,7 @@ private:
         m_24h->setCheckedSilently(Region::uses24h(time.isEmpty() ? region : time));
         m_sample->setText(Region::sample(region));
 
-        m_languages = languagesCfg().read().toString().split(QLatin1Char(':'), Qt::SkipEmptyParts);
+        m_languages = Region::parseLanguageEnv(languagesCfg().read().toString());
         if (m_languages.isEmpty()) {
             m_languages = {Region::code(region).section(QLatin1Char('@'), 0, 0)};
         }
@@ -327,7 +348,7 @@ private:
 
     void saveLanguages()
     {
-        languagesCfg().write(m_languages.join(QLatin1Char(':')));
+        languagesCfg().write(Region::languageEnv(m_languages));
         changed();
         // The buttons that called this are about to be deleted with the card's rows.
         QMetaObject::invokeMethod(this, &LanguageRegionPage::rebuildLanguages, Qt::QueuedConnection);
