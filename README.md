@@ -240,7 +240,6 @@ Not in this version yet:
 - **Sharing**: KDE Connect, remote desktop (KRdp), file sharing
 - **Users**: adding/removing users and changing account type
 - **Software Update**: Arch news before updating, pacnew/orphan handling in the app
-- **Fonts**: forced DPI
 - **Wi-Fi**: hotspot, hidden networks, enterprise (802.1X) sign-in inside the app
 - **Liquid Dock**: magnification and position (icon size is done). The dock doesn't read these
   settings yet, so they need support in liquid-shell first.
