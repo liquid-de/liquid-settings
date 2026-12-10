@@ -7,12 +7,15 @@
 #include <KSharedConfig>
 
 #include <QTimer>
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QDir>
 #include <QDirIterator>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QImageReader>
+#include <QMessageBox>
 #include <QStandardPaths>
 #include <QUrl>
 #include <QtConcurrent>
@@ -213,14 +216,76 @@ private:
         if (path.isEmpty()) {
             return;
         }
-        Sys::runDetached(QStringLiteral("plasma-apply-wallpaperimage"), {path});
-        if (m_lock->isChecked()) {
-            applyLockScreen(imageOf(path));
-        }
-        m_currentPath = path;
-        QTimer::singleShot(600, this, [this]() {
-            activated();
+        // plasma-apply-wallpaperimage sets the wallpaper on Plasma's desktops and reports success
+        // even when there are none. That happens when the activity manager has no current
+        // activity, so check first instead of silently doing nothing.
+        withDesktops(true, [this, path](const QString &error) {
+            if (!error.isEmpty()) {
+                QMessageBox::warning(this, i18n("Wallpaper Not Changed"), error);
+                return;
+            }
+            Sys::runDetached(QStringLiteral("plasma-apply-wallpaperimage"), {path});
+            if (m_lock->isChecked()) {
+                applyLockScreen(imageOf(path));
+            }
+            m_currentPath = path;
+            QTimer::singleShot(600, this, [this]() {
+                activated();
+            });
         });
+    }
+
+    // Calls done with an empty string when Plasma has at least one desktop to put a wallpaper
+    // on, or with what's wrong. With repair, a missing current activity is set first.
+    void withDesktops(bool repair, std::function<void(const QString &)> done)
+    {
+        auto msg = QDBusMessage::createMethodCall(QStringLiteral("org.kde.plasmashell"), QStringLiteral("/PlasmaShell"), QStringLiteral("org.kde.PlasmaShell"),
+                                                  QStringLiteral("evaluateScript"));
+        msg << QStringLiteral("print(desktops().length)");
+        Sys::call(msg, this, [this, repair, done](const QDBusMessage &reply) {
+            if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty()) {
+                done(i18n("Plasma isn't responding, so the wallpaper couldn't be set. Log out and back in, then try again."));
+                return;
+            }
+            if (reply.arguments().constFirst().toString().trimmed().toInt() > 0) {
+                done(QString());
+                return;
+            }
+            if (repair && restoreCurrentActivity()) {
+                // Plasma makes the desktop for the activity when it becomes current.
+                QTimer::singleShot(800, this, [this, done]() {
+                    withDesktops(false, done);
+                });
+                return;
+            }
+            done(i18n("Plasma has no desktop to put the wallpaper on, because no activity is current. "
+                      "Log out and back in, then try again."));
+        });
+    }
+
+    // When the activity manager has activities but none is current (its saved state names an
+    // activity that no longer exists), makes the first one current. Returns whether it did.
+    static bool restoreCurrentActivity()
+    {
+        const QString service = QStringLiteral("org.kde.ActivityManager");
+        const QString path = QStringLiteral("/ActivityManager/Activities");
+        const QString iface = QStringLiteral("org.kde.ActivityManager.Activities");
+        auto ask = [&](const QString &method, const QVariantList &args = {}) {
+            auto msg = QDBusMessage::createMethodCall(service, path, iface, method);
+            msg.setArguments(args);
+            return QDBusConnection::sessionBus().call(msg, QDBus::Block, 1500);
+        };
+        const QDBusMessage current = ask(QStringLiteral("CurrentActivity"));
+        if (current.type() != QDBusMessage::ReplyMessage || current.arguments().isEmpty() || !current.arguments().constFirst().toString().isEmpty()) {
+            return false;
+        }
+        const QDBusMessage list = ask(QStringLiteral("ListActivities"));
+        const QStringList activities = list.arguments().isEmpty() ? QStringList() : list.arguments().constFirst().toStringList();
+        if (activities.isEmpty()) {
+            return false;
+        }
+        const QDBusMessage set = ask(QStringLiteral("SetCurrentActivity"), {activities.constFirst()});
+        return set.type() == QDBusMessage::ReplyMessage && !set.arguments().isEmpty() && set.arguments().constFirst().toBool();
     }
 
     void pickPhoto()
