@@ -1,5 +1,6 @@
 #include "general.h"
 
+#include "binding.h"
 #include "controls.h"
 #include "page.h"
 #include "system.h"
@@ -10,6 +11,7 @@
 #include <KOpenWithDialog>
 #include <KService>
 
+#include <QDBusMessage>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -80,14 +82,15 @@ bool runsOnPlasma(const QString &path)
 }
 } // namespace
 
-// Login Items & Services: apps that open at login (XDG autostart) and systemd user
-// services that run in the background.
+// Login Items & Services: what the session reopens at login (ksmserver), apps that open at
+// login (XDG autostart) and systemd user services that run in the background.
 class LoginItemsPage : public SettingsPage
 {
 public:
     explicit LoginItemsPage(QWidget *parent)
         : SettingsPage(parent)
     {
+        addSessionCard();
         m_user = addCard(i18n("Open at Login"), i18n("These items open automatically when you log in."));
         auto *add = Controls::button(i18n("Add…"));
         connect(add, &QPushButton::clicked, this, &LoginItemsPage::addApp);
@@ -112,6 +115,47 @@ public:
     }
 
 private:
+    // Plasma's session restore: ksmserverrc [General] loginMode / excludeApps
+    // (values from smserversettings.kcfg). ksmserver reads them at log out and log in.
+    void addSessionCard()
+    {
+        const QString rc = QStringLiteral("ksmserverrc");
+        const QString general = QStringLiteral("General");
+        Card *session = addCard(i18n("When You Log In"));
+        auto *mode = session->addPopup(i18n("Reopen"), i18n("What your desktop starts with after you log in"));
+        mode->addItem(i18n("Apps that were open at log out"), QStringLiteral("restorePreviousLogout"));
+        mode->addItem(i18n("A manually saved session"), QStringLiteral("restoreSavedSession"));
+        mode->addItem(i18n("Nothing (start with an empty session)"), QStringLiteral("emptySession"));
+        Binding::bind(mode, Cfg{rc, general, QStringLiteral("loginMode"), QStringLiteral("restorePreviousLogout")});
+
+        auto *save = Controls::button(i18n("Save Current Session"));
+        m_saveRow = session->addRow(i18n("Saved session"), save, i18n("Remembers the apps open now and reopens them at every login"));
+        connect(save, &QPushButton::clicked, this, [this]() {
+            m_saveRow->setSubtitle(i18n("Saving…"));
+            const auto msg = QDBusMessage::createMethodCall(QStringLiteral("org.kde.ksmserver"), QStringLiteral("/KSMServer"),
+                                                            QStringLiteral("org.kde.KSMServerInterface"), QStringLiteral("saveCurrentSession"));
+            Sys::call(msg, this, [this](const QDBusMessage &reply) {
+                m_saveRow->setSubtitle(reply.type() == QDBusMessage::ErrorMessage ? reply.errorMessage()
+                                                                                  : i18n("Saved. These apps reopen at every login."));
+            });
+        });
+
+        auto *exclude = Controls::field();
+        exclude->setPlaceholderText(i18n("App names, comma separated"));
+        exclude->setMinimumWidth(220);
+        m_excludeRow = session->addRow(i18n("Never reopen"), exclude);
+        Binding::bind(exclude, Cfg{rc, general, QStringLiteral("excludeApps"), QString()});
+
+        auto update = [this, mode]() {
+            const QString m = mode->currentData().toString();
+            m_saveRow->setVisible(m == QLatin1String("restoreSavedSession"));
+            m_excludeRow->setVisible(m != QLatin1String("emptySession"));
+        };
+        update();
+        connect(mode, &QComboBox::activated, this, update);
+        addFootnote(i18n("On Wayland, only apps that support session restore reopen where you left them."));
+    }
+
     void reloadAutostart()
     {
         m_user->clear();
@@ -279,6 +323,8 @@ private:
         });
     }
 
+    Row *m_saveRow = nullptr;
+    Row *m_excludeRow = nullptr;
     Card *m_user;
     Card *m_system;
     Card *m_services;

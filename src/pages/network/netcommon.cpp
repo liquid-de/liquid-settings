@@ -1,4 +1,5 @@
 #include "netcommon.h"
+#include "connectioneditor.h"
 
 #include "controls.h"
 #include "page.h"
@@ -12,6 +13,8 @@
 #include <NetworkManagerQt/Settings>
 #include <NetworkManagerQt/WiredDevice>
 #include <NetworkManagerQt/WirelessDevice>
+#include <NetworkManagerQt/WirelessSetting>
+
 
 namespace Net
 {
@@ -92,6 +95,7 @@ public:
     {
         m_details = addCard();
         m_options = addCard();
+        m_editor = new ConnectionEditor(uuid, this);
         auto *forget = Controls::button(i18n("Forget This Network…"));
         auto *row = Controls::hbox({forget});
         static_cast<QBoxLayout *>(row->layout())->insertStretch(0);
@@ -104,6 +108,12 @@ public:
         });
         addStretch();
         connect(NetworkManager::notifier(), &NetworkManager::Notifier::activeConnectionsChanged, this, &DetailsPage::activated);
+    }
+
+    // Single-setting changes apply right away (keeping stored secrets intact).
+    void change(std::function<void(const NetworkManager::ConnectionSettings::Ptr &)> mutate)
+    {
+        updateConnection(NetworkManager::findConnectionByUuid(m_uuid), std::move(mutate), this);
     }
 
     void activated() override
@@ -129,21 +139,33 @@ public:
         auto *autojoin = m_options->addSwitch(i18n("Auto-join"), i18n("Connect automatically when this network is available"));
         autojoin->setCheckedSilently(settings->autoconnect());
         connect(autojoin, &Switch::toggled, this, [this](bool on) {
-            if (auto c = NetworkManager::findConnectionByUuid(m_uuid)) {
-                auto s = c->settings();
+            change([on](const NetworkManager::ConnectionSettings::Ptr &s) {
                 s->setAutoconnect(on);
-                c->update(s->toMap());
-            }
+            });
         });
         auto *metered = m_options->addSwitch(i18n("Limit data use"), i18n("Treat as a metered connection, so apps can postpone large downloads"));
         metered->setCheckedSilently(settings->metered() == NetworkManager::ConnectionSettings::MeteredYes);
         connect(metered, &Switch::toggled, this, [this](bool on) {
-            if (auto c = NetworkManager::findConnectionByUuid(m_uuid)) {
-                auto s = c->settings();
+            change([on](const NetworkManager::ConnectionSettings::Ptr &s) {
                 s->setMetered(on ? NetworkManager::ConnectionSettings::MeteredYes : NetworkManager::ConnectionSettings::MeteredNo);
-                c->update(s->toMap());
-            }
+            });
         });
+        if (const auto wifi = settings->setting(NetworkManager::Setting::Wireless).staticCast<NetworkManager::WirelessSetting>();
+            settings->connectionType() == NetworkManager::ConnectionSettings::Wireless && wifi) {
+            // NetworkManager's cloned-mac-address: what the network sees as this computer's address.
+            auto *mac = m_options->addPopup(i18n("Private Wi-Fi address"), i18n("Use a different hardware address on this network, so it can't track you"));
+            mac->addItem(i18n("System default"), QString());
+            mac->addItem(i18n("Off"), QStringLiteral("permanent"));
+            mac->addItem(i18n("Fixed"), QStringLiteral("stable"));
+            mac->addItem(i18n("Rotating"), QStringLiteral("random"));
+            mac->setCurrentData(wifi->assignedMacAddress(), true);
+            connect(mac, &QComboBox::activated, this, [this, mac]() {
+                const QString value = mac->currentData().toString();
+                change([value](const NetworkManager::ConnectionSettings::Ptr &s) {
+                    s->setting(NetworkManager::Setting::Wireless).staticCast<NetworkManager::WirelessSetting>()->setAssignedMacAddress(value);
+                });
+            });
+        }
         if (active) {
             auto *disconnect = Controls::button(i18n("Disconnect"));
             m_options->addRow(i18n("Connection"), disconnect);
@@ -152,12 +174,14 @@ public:
                 NetworkManager::deactivateConnection(path);
             });
         }
+        m_editor->reload();
     }
 
 private:
     QString m_uuid;
     Card *m_details;
     Card *m_options;
+    ConnectionEditor *m_editor;
 };
 
 SettingsPage *createDetailsPage(const QString &uuid, QWidget *parent)

@@ -24,6 +24,7 @@ set(PAGES
     displays/nightlight.cpp
     wallpaper/wallpaper.cpp
     network/netcommon.cpp
+    network/connectioneditor.cpp
     network/wifi.cpp
     network/network.cpp
     bluetooth/bluetooth.cpp
