@@ -4,6 +4,7 @@
 
 #include <QApplication>
 #include <QChildEvent>
+#include <QFocusEvent>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -156,9 +157,18 @@ void Switch::setCheckedSilently(bool on)
     setChecked(on);
 }
 
+namespace
+{
+// Track size in logical px, and the margin around it that holds the keyboard focus ring.
+constexpr qreal kTrackW = 36;
+constexpr qreal kTrackH = 20;
+constexpr qreal kKnobInset = 2;
+constexpr qreal kRingMargin = 3;
+}
+
 QSize Switch::sizeHint() const
 {
-    return QSize(36, 20);
+    return QSize(int(kTrackW + 2 * kRingMargin), int(kTrackH + 2 * kRingMargin));
 }
 
 void Switch::checkStateSet()
@@ -177,34 +187,68 @@ void Switch::nextCheckState()
     m_anim->start();
 }
 
+void Switch::focusInEvent(QFocusEvent *e)
+{
+    QAbstractButton::focusInEvent(e);
+    m_keyboardFocus = e->reason() == Qt::TabFocusReason || e->reason() == Qt::BacktabFocusReason
+        || e->reason() == Qt::ShortcutFocusReason;
+    update();
+}
+
+void Switch::focusOutEvent(QFocusEvent *e)
+{
+    QAbstractButton::focusOutEvent(e);
+    m_keyboardFocus = false;
+    update();
+}
+
 void Switch::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     const Theme *t = Theme::self();
-    const QSizeF s = sizeHint();
-    const QRectF track(QPointF((width() - s.width()) / 2.0, (height() - s.height()) / 2.0), s);
-    const qreal r = track.height() / 2;
-    QColor on = t->accent();
-    QColor off = t->switchOff();
+
+    // Snap the geometry to device pixels so the pill and knob stay crisp at fractional scales.
+    const qreal dpr = devicePixelRatioF();
+    const auto snap = [dpr](qreal v) {
+        return std::round(v * dpr) / dpr;
+    };
+    const qreal h = snap(std::min(kTrackH, qreal(height())));
+    const qreal w = std::max(h, snap(std::min(kTrackW, qreal(width()))));
+    const QRectF track(snap((width() - w) / 2.0), snap((height() - h) / 2.0), w, h);
+    const qreal r = h / 2; // full pill
+    const qreal inset = std::max(1.0 / dpr, snap(kKnobInset));
+    const qreal d = h - 2 * inset;
+    // Same inset on all sides at both ends: left gap = inset, right gap = w - inset - d - travel = inset.
+    const qreal travel = w - 2 * inset - d;
+    const QRectF knob(track.left() + inset + travel * m_pos, track.top() + inset, d, d);
+
+    if (!isEnabled()) {
+        p.setOpacity(0.45);
+    }
+
+    const QColor on = t->accent();
+    const QColor off = t->switchOff();
     QColor fill;
     fill.setRgbF(off.redF() + (on.redF() - off.redF()) * m_pos, off.greenF() + (on.greenF() - off.greenF()) * m_pos,
                  off.blueF() + (on.blueF() - off.blueF()) * m_pos, off.alphaF() + (on.alphaF() - off.alphaF()) * m_pos);
-    if (!isEnabled()) {
-        fill.setAlphaF(fill.alphaF() * 0.45);
-    }
     p.setPen(Qt::NoPen);
     p.setBrush(fill);
     p.drawRoundedRect(track, r, r);
-    const qreal d = track.height() - 4;
-    const qreal x = track.left() + 2 + (track.width() - 4 - d) * m_pos;
-    p.setBrush(QColor(0, 0, 0, 40));
-    p.drawEllipse(QRectF(x, track.top() + 2.6, d, d));
-    p.setBrush(isEnabled() ? QColor(255, 255, 255) : QColor(240, 240, 240));
-    p.drawEllipse(QRectF(x, track.top() + 2, d, d));
-    if (hasFocus()) {
+
+    // Faint concentric edge so the white knob reads on a light off-track, without breaking the even inset.
+    const qreal edge = 0.5;
+    p.setBrush(QColor(0, 0, 0, t->isDark() ? 50 : 38));
+    p.drawEllipse(knob.adjusted(-edge, -edge, edge, edge));
+    p.setBrush(QColor(255, 255, 255));
+    p.drawEllipse(knob);
+
+    if (hasFocus() && m_keyboardFocus) {
+        p.setOpacity(1);
+        QColor ring = t->accent();
+        ring.setAlphaF(0.6);
         p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(t->accent(), 2));
+        p.setPen(QPen(ring, 2));
         p.drawRoundedRect(track.adjusted(-2, -2, 2, 2), r + 2, r + 2);
     }
 }
@@ -762,7 +806,7 @@ void Row::flash()
     anim->setKeyValueAt(1, 0.0);
     connect(anim, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) {
         m_flash = v.toReal();
-        update();
+        updateHighlight();
     });
     anim->start(QAbstractAnimation::DeleteWhenStopped);
 }
@@ -773,21 +817,44 @@ QSize Row::sizeHint() const
     return s.expandedTo(QSize(0, 40));
 }
 
-void Row::paintEvent(QPaintEvent *)
+bool Row::hasHighlight() const
 {
-    QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing);
+    return (m_nav && m_hover) || m_flash > 0;
+}
+
+void Row::paintHighlight(QPainter *p, const QPainterPath &shape) const
+{
     const Theme *t = Theme::self();
     if (m_nav && m_hover) {
-        p.fillRect(rect(), t->hover());
+        p->fillPath(shape, t->hover());
     }
     if (m_flash > 0) {
         QColor c = t->accent();
         c.setAlphaF(0.22 * m_flash);
-        p.fillRect(rect(), c);
+        p->fillPath(shape, c);
+    }
+}
+
+void Row::updateHighlight()
+{
+    if (auto *card = qobject_cast<Card *>(parentWidget())) {
+        card->update(); // repaints this row too
+    } else {
+        update();
+    }
+}
+
+void Row::paintEvent(QPaintEvent *)
+{
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    if (!qobject_cast<Card *>(parentWidget())) {
+        QPainterPath shape;
+        shape.addRect(rect());
+        paintHighlight(&p, shape);
     }
     if (m_nav) {
-        drawChevronRight(&p, QPointF(width() - 16, height() / 2.0), t->tertiaryText());
+        drawChevronRight(&p, QPointF(width() - 16, height() / 2.0), Theme::self()->tertiaryText());
     }
 }
 
@@ -801,13 +868,13 @@ void Row::mouseReleaseEvent(QMouseEvent *e)
 void Row::enterEvent(QEnterEvent *)
 {
     m_hover = true;
-    update();
+    updateHighlight();
 }
 
 void Row::leaveEvent(QEvent *)
 {
     m_hover = false;
-    update();
+    updateHighlight();
 }
 
 // ---------------------------------------------------------------- Card
@@ -961,7 +1028,6 @@ void Card::paintEvent(QPaintEvent *)
     p.setPen(QPen(t->cardBorder(), 1));
     p.setBrush(t->cardBg());
     p.drawRoundedRect(r, Theme::cardRadius, Theme::cardRadius);
-    // Separators between visible items.
     QList<QWidget *> visible;
     for (int i = 0; i < m_layout->count(); ++i) {
         QWidget *w = m_layout->itemAt(i)->widget();
@@ -969,6 +1035,29 @@ void Card::paintEvent(QPaintEvent *)
             visible.append(w);
         }
     }
+    // Row hover / flash highlights, clipped to the inside of the card's rounded border. The first
+    // and last rows reach the card's edge, so the highlight fills the corner instead of leaving
+    // the card's padding showing as a flat strip.
+    for (int i = 0; i < visible.size(); ++i) {
+        auto *row = qobject_cast<Row *>(visible[i]);
+        if (!row || !row->hasHighlight()) {
+            continue;
+        }
+        QRectF hr = row->geometry();
+        if (i == 0) {
+            hr.setTop(0);
+        }
+        if (i == visible.size() - 1) {
+            hr.setBottom(height());
+        }
+        // Filled as a path, not via setClipPath: clip paths aren't antialiased.
+        QPainterPath inner;
+        inner.addRoundedRect(QRectF(rect()).adjusted(1, 1, -1, -1), Theme::cardRadius - 1, Theme::cardRadius - 1);
+        QPainterPath band;
+        band.addRect(hr);
+        row->paintHighlight(&p, inner.intersected(band));
+    }
+    // Separators between visible items.
     p.setRenderHint(QPainter::Antialiasing, false);
     p.setPen(t->rowSeparator());
     for (int i = 0; i + 1 < visible.size(); ++i) {

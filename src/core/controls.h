@@ -14,6 +14,8 @@
 
 #include "liquidsettings_export.h"
 
+class QPainter;
+class QPainterPath;
 class QSlider;
 class QVariantAnimation;
 
@@ -56,10 +58,14 @@ protected:
     void paintEvent(QPaintEvent *) override;
     void checkStateSet() override;
     void nextCheckState() override;
+    void focusInEvent(QFocusEvent *) override;
+    void focusOutEvent(QFocusEvent *) override;
 
 private:
     QVariantAnimation *m_anim;
     qreal m_pos = 0;
+    // Focus ring only for keyboard focus, like macOS.
+    bool m_keyboardFocus = false;
 };
 
 // Small "›" button placed after a control (like iOS's detail chevron): opens more settings for
@@ -239,6 +245,13 @@ protected:
     void leaveEvent(QEvent *) override;
 
 private:
+    friend class Card;
+    // Hover and flash highlight. A Card paints it for its rows, so it can follow the card's
+    // rounded corners and cover the card's padding above the first / below the last row.
+    void paintHighlight(QPainter *p, const QPainterPath &shape) const;
+    bool hasHighlight() const;
+    void updateHighlight();
+
     QHBoxLayout *m_layout;
     QLabel *m_text;
     QLabel *m_subtitle;
