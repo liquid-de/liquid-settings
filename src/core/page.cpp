@@ -1,5 +1,6 @@
 #include "page.h"
 #include "controls.h"
+#include "smoothscroll.h"
 #include "theme/theme.h"
 
 #include <QLabel>
@@ -15,6 +16,7 @@ SettingsPage::SettingsPage(QWidget *parent)
     setWidgetResizable(true);
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     viewport()->setAutoFillBackground(false);
+    SmoothScroller::install(this);
     setAutoFillBackground(false);
 
     // Body: a centred column of at most contentMaxWidth.

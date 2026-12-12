@@ -15,9 +15,10 @@ ecm_add_tests(
     helperstest.cpp
     fontconfigtest.cpp
     regiontest.cpp
+    smoothscrolltest.cpp
     LINK_LIBRARIES liquidsettings_app Qt6::Test
 )
-foreach(t registrytest bindingtest pagesmoketest searchtest navigationtest updaterunnertest arrangementtest helperstest fontconfigtest regiontest)
+foreach(t registrytest bindingtest pagesmoketest searchtest navigationtest updaterunnertest arrangementtest helperstest fontconfigtest regiontest smoothscrolltest)
     set_tests_properties(${t} PROPERTIES ENVIRONMENT "${TEST_ENV}")
 endforeach()
 target_compile_definitions(registrytest PRIVATE EXAMPLE_PLUGIN_DIR="${CMAKE_BINARY_DIR}/plugins/example/liquidsettings")

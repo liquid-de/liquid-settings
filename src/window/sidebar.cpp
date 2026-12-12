@@ -2,6 +2,7 @@
 
 #include "controls.h"
 #include "registry.h"
+#include "smoothscroll.h"
 #include "theme/theme.h"
 
 #include <KLocalizedString>
@@ -191,6 +192,7 @@ Sidebar::Sidebar(QWidget *parent)
     setFrameShape(QFrame::NoFrame);
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    SmoothScroller::install(this);
     setSelectionMode(QAbstractItemView::SingleSelection);
     setEditTriggers(QAbstractItemView::NoEditTriggers);
     setMouseTracking(true);
