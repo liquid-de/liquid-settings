@@ -40,18 +40,20 @@ float sdRoundBox(vec2 p, vec2 halfSize, float r)
 
 vec2 texSize() { return ubuf.texSizeDpr.xy; }
 
-vec3 sampleAt(vec2 p)
+// The backdrop is premultiplied RGBA: opaque under the toolbar, partly transparent under a
+// translucent sidebar (the compositor's blur shows through what the shader leaves open).
+vec4 sampleAt(vec2 p)
 {
     vec2 c = clamp(p, vec2(0.5), texSize() - vec2(0.5));
-    return texture(texUnit, c / texSize()).rgb;
+    return texture(texUnit, c / texSize());
 }
 
-vec3 sampleSoft(vec2 p, float r)
+vec4 sampleSoft(vec2 p, float r)
 {
     if (r <= 0.01) {
         return sampleAt(p);
     }
-    vec3 c = sampleAt(p) * 2.0;
+    vec4 c = sampleAt(p) * 2.0;
     c += sampleAt(p + vec2( r,  r));
     c += sampleAt(p + vec2(-r,  r));
     c += sampleAt(p + vec2( r, -r));
@@ -59,12 +61,12 @@ vec3 sampleSoft(vec2 p, float r)
     return c / 6.0;
 }
 
-vec3 sampleBlur9(vec2 p, float r)
+vec4 sampleBlur9(vec2 p, float r)
 {
     if (r <= 0.01) {
         return sampleAt(p);
     }
-    vec3 c = sampleAt(p) * 4.0;
+    vec4 c = sampleAt(p) * 4.0;
     c += sampleAt(p + vec2( r, 0.0)) * 2.0;
     c += sampleAt(p + vec2(-r, 0.0)) * 2.0;
     c += sampleAt(p + vec2(0.0,  r)) * 2.0;
@@ -73,6 +75,22 @@ vec3 sampleBlur9(vec2 p, float r)
     c += sampleAt(p + vec2(-r,  r));
     c += sampleAt(p + vec2( r, -r));
     c += sampleAt(p + vec2(-r, -r));
+    return c / 16.0;
+}
+
+// Frosted sample: the light 5-tap blur for clear glass, a 16-tap golden-angle disc for
+// frosted glass (smooth, no ghost copies of text).
+vec4 sampleFrost(vec2 p, float r)
+{
+    if (r <= 1.5) {
+        return sampleSoft(p, r);
+    }
+    vec4 c = vec4(0.0);
+    for (int i = 0; i < 16; ++i) {
+        float fi = float(i) + 0.5;
+        float a = fi * 2.39996323;
+        c += sampleAt(p + vec2(cos(a), sin(a)) * r * sqrt(fi / 16.0));
+    }
     return c / 16.0;
 }
 
@@ -106,8 +124,8 @@ void main()
     float stripH = max(ubuf.edge.z, 1.0);
     float fadeT = clamp(1.0 - p.y / stripH, 0.0, 1.0);
     float fade = ubuf.edge.x * smoothstep(0.0, 1.0, fadeT);
-    vec3 base = sampleBlur9(p, ubuf.edge.y * (0.35 + 0.65 * fadeT));
-    base = mix(base, ubuf.windowBg.rgb, fade);
+    vec4 base = sampleBlur9(p, ubuf.edge.y * (0.35 + 0.65 * fadeT));
+    base = mix(base, ubuf.windowBg, fade);
 
     // Nearest glass shape.
     int count = int(ubuf.texSizeDpr.w);
@@ -124,12 +142,14 @@ void main()
         }
     }
 
-    vec3 col = base;
+    vec4 col = base;
     if (idx >= 0) {
-        // Soft contact shadow just outside the pill.
+        // Soft shadow just outside the pill, dropped a little below it.
         float dark = ubuf.edge.w;
-        float shadow = (d > 0.0) ? exp(-d / (3.0 * ubuf.texSizeDpr.z)) * (0.10 + 0.10 * dark) : 0.0;
-        col *= 1.0 - shadow;
+        float dpr = ubuf.texSizeDpr.z;
+        float ds = boxSdf(idx, p - vec2(0.0, 1.5 * dpr));
+        float shadow = (d > 0.0) ? exp(-max(ds, 0.0) / (4.0 * dpr)) * (0.11 + 0.11 * dark) : 0.0;
+        col = mix(col, vec4(0.0, 0.0, 0.0, 1.0), shadow);
 
         float coverage = clamp(0.5 - d, 0.0, 1.0);
         if (coverage > 0.0) {
@@ -144,15 +164,14 @@ void main()
             float offset = refraction * lens;
 
             vec2 dir = -n;
-            vec3 g;
-            g.r = sampleSoft(p + dir * offset * (1.0 + aberration), blurRadius).r;
-            g.g = sampleSoft(p + dir * offset, blurRadius).g;
-            g.b = sampleSoft(p + dir * offset * (1.0 - aberration), blurRadius).b;
+            vec4 mid = sampleFrost(p + dir * offset, blurRadius);
+            vec4 g = vec4(sampleFrost(p + dir * offset * (1.0 + aberration), blurRadius).r, mid.g,
+                          sampleFrost(p + dir * offset * (1.0 - aberration), blurRadius).b, mid.a);
 
-            float luma = dot(g, vec3(0.2126, 0.7152, 0.0722));
-            g = mix(vec3(luma), g, saturation);
+            float luma = dot(g.rgb, vec3(0.2126, 0.7152, 0.0722));
+            g.rgb = mix(vec3(luma), g.rgb, saturation);
             float lift = ubuf.boxParams[idx].y;
-            g = mix(g, ubuf.tint.rgb, clamp(ubuf.tint.a + lift, 0.0, 1.0));
+            g = mix(g, vec4(ubuf.tint.rgb, 1.0), clamp(ubuf.tint.a + lift, 0.0, 1.0));
 
             vec2 lightDir = normalize(vec2(-0.6, -1.0));
             float rimFalloff = exp(-t / max(bezel * 0.07, 0.5));
@@ -160,8 +179,8 @@ void main()
                          + 0.3 * pow(max(dot(n, -lightDir), 0.0), 2.0);
             float stroke = 1.0 - smoothstep(0.0, 1.0, t);
             float rim = clamp(highlight * (facing * rimFalloff * 0.6 + stroke * 0.35), 0.0, 1.0);
-            g = mix(g, vec3(1.0), rim);
-            g = mix(g, vec3(1.0), highlight * 0.03 * lens);
+            g = mix(g, vec4(1.0), rim);
+            g = mix(g, vec4(1.0), highlight * 0.03 * lens);
 
             // Specular sheen across the upper half and a faint caustic glow along the
             // bottom inner edge, like light passing through a glass capsule.
@@ -169,11 +188,11 @@ void main()
             float ly = (p.y - box.y) / max(box.w, 1.0); // -1 top .. 1 bottom
             float sheen = (1.0 - smoothstep(-1.0, 0.15, ly)) * 0.08;
             float caustic = smoothstep(0.55, 0.95, ly) * x * 0.05;
-            g = mix(g, vec3(1.0), clamp(highlight * (sheen + caustic), 0.0, 1.0));
+            g = mix(g, vec4(1.0), clamp(highlight * (sheen + caustic), 0.0, 1.0));
 
             col = mix(col, clamp(g, 0.0, 1.0), coverage);
         }
     }
 
-    fragColor = vec4(col * winCoverage, winCoverage);
+    fragColor = col * winCoverage;
 }

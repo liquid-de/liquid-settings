@@ -5,6 +5,7 @@
 #include <QRhiWidget>
 #include <QTimer>
 
+#include <functional>
 #include <memory>
 
 class QRhiBuffer;
@@ -19,9 +20,12 @@ struct GlassShape {
     qreal lift = 0; // extra tint while hovered/pressed
 };
 
-// GPU liquid-glass backdrop for the toolbar strip. It snapshots the part of the
-// content widget lying under it, then draws it through the glass shader: the strip
-// itself gets a soft scroll-edge fade and each GlassShape becomes a refracting slab.
+// GPU liquid-glass backdrop for a strip over scrolling content (the toolbar over the page,
+// the search field over the sidebar list). It snapshots the part of the source widget lying
+// under it, then draws it through the glass shader: the strip itself gets a soft scroll-edge
+// fade and each GlassShape becomes a refracting slab. Qt punches the strip out of whatever is
+// painted below it, so the snapshot starts from the backdrop colour of the surface it covers
+// (may be translucent: the sidebar over the compositor's blur).
 class GlassLayer : public QRhiWidget
 {
     Q_OBJECT
@@ -32,6 +36,11 @@ public:
     void setSource(QWidget *source);
     void setShapes(const QList<GlassShape> &shapes);
     void setWindowRadius(qreal r) { m_windowRadius = r; }
+    // Colour under the source's content, also what the strip fades into. Default: window bg.
+    void setBackdropColor(std::function<QColor()> color);
+    // How frosted the slabs are: blur radius (logical px) and extra tint over the theme's.
+    // Default 0.6 / 0: clear glass, as on the toolbar.
+    void setFrost(qreal blur, qreal extraTint);
     void scheduleCapture();
     bool failed() const { return m_failed; }
 
@@ -56,6 +65,9 @@ private:
     bool m_capturing = false;
     bool m_failed = false;
     qreal m_windowRadius = 16;
+    std::function<QColor()> m_backdropColor;
+    qreal m_blur = 0.6;
+    qreal m_extraTint = 0;
     QTimer m_captureTimer;
 
     QRhi *m_rhi = nullptr;

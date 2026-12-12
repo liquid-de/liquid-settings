@@ -22,6 +22,8 @@ public:
     void setIconName(const QString &name);
     void setSegmented(bool on) { m_segmented = on; }
     void setShowArrow(bool on) { m_arrow = on; }
+    // Draws a thin macOS chevron (Qt::LeftArrow / Qt::RightArrow) instead of an icon.
+    void setChevron(Qt::ArrowType arrow) { m_chevron = arrow; update(); }
     QSize sizeHint() const override;
 
 protected:
@@ -37,10 +39,12 @@ private:
     bool m_hover = false;
     bool m_segmented = false;
     bool m_arrow = false;
+    Qt::ArrowType m_chevron = Qt::NoArrow;
 };
 
 // Glass toolbar overlaid on the top of the content pane, so pages scroll under it:
-// [back | forward] pill, then the page title (macOS System Settings).
+// [back | forward] pill, then the page title (macOS System Settings). Pills are 34 px tall,
+// centred on the traffic lights' line; buttons in one pill are split by thin dividers.
 class ToolbarArea : public QWidget
 {
     Q_OBJECT

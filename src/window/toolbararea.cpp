@@ -69,7 +69,8 @@ void PillButton::setIconName(const QString &name)
 
 QSize PillButton::sizeHint() const
 {
-    return QSize(m_arrow ? 46 : (m_segmented ? 38 : 34), 34);
+    const int h = Theme::toolbarPillHeight;
+    return QSize(m_arrow ? h + 12 : h + 1, h);
 }
 
 void PillButton::enterEvent(QEnterEvent *)
@@ -105,6 +106,23 @@ void PillButton::paintEvent(QPaintEvent *)
     if (!isEnabled()) {
         c = t->tertiaryText();
     }
+    if (m_chevron == Qt::LeftArrow || m_chevron == Qt::RightArrow) {
+        // macOS Tahoe: a tall, thin open chevron.
+        QPen pen(c, 1.8);
+        pen.setCapStyle(Qt::RoundCap);
+        pen.setJoinStyle(Qt::RoundJoin);
+        p.setPen(pen);
+        p.setBrush(Qt::NoBrush);
+        const QPointF mid = QRectF(rect()).center();
+        const qreal hw = 3.2;
+        const qreal hh = 6.3;
+        const qreal dir = m_chevron == Qt::LeftArrow ? 1 : -1;
+        const QPointF tip(mid.x() - dir * hw, mid.y());
+        const QPointF ends[2] = {QPointF(mid.x() + dir * hw, mid.y() - hh), QPointF(mid.x() + dir * hw, mid.y() + hh)};
+        const QPointF line[3] = {ends[0], tip, ends[1]};
+        p.drawPolyline(line, 3);
+        return;
+    }
     const int iconSize = 18;
     QIcon icon = m_action && m_iconName.isEmpty() ? m_action->icon() : Icons::glyph(m_iconName);
     const QPixmap pm = Icons::tinted(icon, c, iconSize, devicePixelRatioF());
@@ -121,6 +139,32 @@ void PillButton::paintEvent(QPaintEvent *)
         p.drawLine(QPointF(cx, cy + 1), QPointF(cx + 3, cy - 2));
     }
 }
+
+// ---------------------------------------------------------------- PillDivider
+
+namespace
+{
+// Hairline between two buttons of one pill.
+class PillDivider : public QWidget
+{
+public:
+    explicit PillDivider(QWidget *parent)
+        : QWidget(parent)
+    {
+        setFixedWidth(1);
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        connect(Theme::self(), &Theme::changed, this, qOverload<>(&QWidget::update));
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        const qreal inset = height() * 0.25;
+        p.fillRect(QRectF(0, inset, 1, height() - 2 * inset), Theme::self()->isDark() ? QColor(255, 255, 255, 46) : QColor(0, 0, 0, 38));
+    }
+};
+} // namespace
 
 // ---------------------------------------------------------------- ToolbarArea
 
@@ -140,11 +184,14 @@ ToolbarArea::ToolbarArea(QWidget *parent)
     m_row = new QWidget(this);
     m_row->setAttribute(Qt::WA_TranslucentBackground);
     m_rowLayout = new QHBoxLayout(m_row);
-    m_rowLayout->setContentsMargins(10, 11, 12, 11);
+    // Pills are centred in the strip, on the traffic lights' centre line.
+    const int vmargin = (Theme::toolbarHeight - Theme::toolbarPillHeight) / 2;
+    m_rowLayout->setContentsMargins(10, vmargin, 12, vmargin);
     m_rowLayout->setSpacing(10);
 
     m_leading = new QWidget(m_row);
     m_leading->setFixedWidth(0);
+    m_leading->hide(); // shown with a width, so it adds no spacing before the pill otherwise
     m_leading->setAttribute(Qt::WA_TransparentForMouseEvents);
     m_rowLayout->addWidget(m_leading);
 
@@ -174,6 +221,9 @@ QWidget *ToolbarArea::addPill(const QList<PillButton *> &buttons)
     l->setContentsMargins(0, 0, 0, 0);
     l->setSpacing(0);
     for (PillButton *b : buttons) {
+        if (l->count() > 0) {
+            l->addWidget(new PillDivider(pill));
+        }
         b->setParent(pill);
         l->addWidget(b);
     }
@@ -196,6 +246,7 @@ QString ToolbarArea::title() const
 void ToolbarArea::setLeadingSpace(int px)
 {
     m_leading->setFixedWidth(px);
+    m_leading->setVisible(px > 0);
 }
 
 void ToolbarArea::setBackdropSource(QWidget *source)

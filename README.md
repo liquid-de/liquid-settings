@@ -5,6 +5,12 @@ a translucent sidebar with your account, search and coloured icon tiles, and a c
 rounded cards where every change applies immediately. It covers the macOS basics plus things a
 Plasma desktop needs (KWin, Plymouth, systemd user services, Liquid Shell's dock and glass).
 
+The window draws its own chrome the way macOS Tahoe does: the section list scrolls up under a
+frosted liquid-glass search field, the back/forward buttons share one glass pill beside the
+page title, and the traffic lights come from the window decoration's Aurorae theme (LDE's
+LiquidGlass buttons when the decoration isn't an Aurorae theme), so they look like your other
+title bars' buttons, placed as in macOS System Settings. With Reduce Transparency on, the glass becomes plain opaque pills.
+
 Sections are modular: each one is a single `.cpp` file in the tree, or a plugin `.so`
 that anyone can ship.
 

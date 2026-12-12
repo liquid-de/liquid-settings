@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QListView>
+#include <QPointer>
 #include <QSet>
 #include <QWidget>
 
@@ -33,7 +34,9 @@ private:
     bool m_hover = false;
 };
 
-// macOS settings sidebar: groups of rows with coloured icon tiles, separated by gaps.
+// macOS settings sidebar: groups of rows with coloured icon tiles, separated by gaps. The
+// rows start below a top inset, so they scroll up under the floating glass search field;
+// an optional header widget (the account row) scrolls with them as the first row.
 class Sidebar : public QListView
 {
     Q_OBJECT
@@ -43,11 +46,15 @@ public:
         GapRole,
         IconRole,
         TintRole,
+        SpacerRole, // height of a row that only holds space (top inset, header)
     };
 
     explicit Sidebar(QWidget *parent = nullptr);
 
     void rebuild();
+    void setTopInset(int px);
+    // Shown as the first row (above the sections), scrolling with them. Not owned.
+    void setHeaderWidget(QWidget *header);
     // Only these page ids (empty set + active = no matches; inactive = everything).
     void setFilter(const QSet<QString> &ids, bool active);
     void setCurrentId(const QString &id);
@@ -60,9 +67,16 @@ Q_SIGNALS:
 protected:
     void mouseReleaseEvent(QMouseEvent *e) override;
     void keyPressEvent(QKeyEvent *e) override;
+    void updateGeometries() override;
+    void showEvent(QShowEvent *e) override;
 
 private:
+    void placeHeader();
+
     QStandardItemModel *m_model;
+    QPointer<QWidget> m_header;
+    QWidget *m_scrollBarSpacer = nullptr;
+    int m_topInset = 0;
     QString m_current;
     QSet<QString> m_filter;
     bool m_filtering = false;

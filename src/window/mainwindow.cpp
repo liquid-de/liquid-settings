@@ -21,6 +21,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPainterPath>
+#include <QScrollBar>
 #include <QShortcut>
 #include <QStackedWidget>
 #include <QVBoxLayout>
@@ -71,32 +72,33 @@ void MainWindow::buildUi()
     m_back = new PillButton;
     m_back->setAction(m_backAction);
     m_back->setIconName(QStringLiteral("go-previous-symbolic"));
-    m_back->setSegmented(true);
+    m_back->setChevron(Qt::LeftArrow);
     m_forward = new PillButton;
     m_forward->setAction(m_forwardAction);
     m_forward->setIconName(QStringLiteral("go-next-symbolic"));
-    m_forward->setSegmented(true);
+    m_forward->setChevron(Qt::RightArrow);
     m_toolbar->addPill({m_back, m_forward});
     m_toolbar->raise();
 
-    // Sidebar: search, account, sections.
+    // Sidebar: the sections (account row first) scroll up under the glass search field.
     m_sidebarPanel = new SidebarPanel(m_root);
     auto *sl = new QVBoxLayout(m_sidebarPanel);
     // No right/bottom margin so the list's scrollbar sits flush against the panel edge
     // and runs to the bottom; the list keeps that padding inside itself instead.
-    sl->setContentsMargins(10, 50, 0, 0);
-    sl->setSpacing(8);
-    auto *header = new QVBoxLayout;
-    header->setContentsMargins(0, 0, 10, 0);
-    header->setSpacing(8);
-    sl->addLayout(header);
-    m_search = Controls::searchField(m_sidebarPanel);
-    header->addWidget(m_search);
-    m_account = new AccountHeader(m_sidebarPanel);
-    header->addWidget(m_account);
+    sl->setContentsMargins(10, 0, 0, 0);
     m_sidebar = new Sidebar(m_sidebarPanel);
     sl->addWidget(m_sidebar, 1);
-    m_account->setVisible(PageRegistry::page(QStringLiteral("users")) != nullptr);
+    m_account = new AccountHeader(m_sidebarPanel);
+    if (PageRegistry::page(QStringLiteral("users"))) {
+        m_sidebar->setHeaderWidget(m_account);
+    } else {
+        m_account->hide();
+    }
+    m_searchArea = new SearchArea(m_sidebarPanel);
+    m_searchArea->setSource(m_sidebar);
+    m_search = m_searchArea->field();
+    m_sidebar->setTopInset(SearchArea::listInset);
+    connect(m_sidebar->verticalScrollBar(), &QScrollBar::valueChanged, m_searchArea, &SearchArea::refreshBackdrop);
 
     connect(m_account, &AccountHeader::clicked, this, [this]() {
         navigate(QStringLiteral("users"));
@@ -174,8 +176,11 @@ void MainWindow::layoutChrome()
     } else {
         m_frameless->setBlurRegion({});
     }
+    m_searchArea->setGeometry(0, 0, sb.width() - 1, SearchArea::stripHeight);
+    m_searchArea->raise();
+    m_searchArea->refreshBackdrop();
     m_windowButtons->resize(m_windowButtons->sizeHint());
-    m_windowButtons->move(20, (Theme::toolbarHeight - m_windowButtons->sizeHint().height()) / 2);
+    m_windowButtons->placeFirstCentre(QPoint(Theme::trafficLightInset, Theme::trafficLightInset));
     m_windowButtons->raise();
     m_content->setGeometry(sb.right() + 1, 0, W - sb.right() - 1, H);
     updateToolbarInset();

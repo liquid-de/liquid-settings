@@ -16,6 +16,7 @@
 #include <QScrollBar>
 #include <QStandardItemModel>
 #include <QStyledItemDelegate>
+#include <QTimer>
 
 // ---------------------------------------------------------------- AccountHeader
 
@@ -142,12 +143,15 @@ public:
         if (index.data(Sidebar::GapRole).toBool()) {
             return QSize(10, 14);
         }
+        if (const int h = index.data(Sidebar::SpacerRole).toInt(); h > 0) {
+            return QSize(10, h);
+        }
         return QSize(10, std::max(32, option.fontMetrics.height() + 14));
     }
 
     void paint(QPainter *p, const QStyleOptionViewItem &option, const QModelIndex &index) const override
     {
-        if (index.data(Sidebar::GapRole).toBool()) {
+        if (index.data(Sidebar::GapRole).toBool() || index.data(Sidebar::SpacerRole).toInt() > 0) {
             return;
         }
         p->save();
@@ -204,14 +208,83 @@ Sidebar::Sidebar(QWidget *parent)
     };
     connect(verticalScrollBar(), &QScrollBar::rangeChanged, this, updateMargins);
     updateMargins();
+    // Keeps the scrollbar out from under the glass search field.
+    m_scrollBarSpacer = new QWidget;
+    m_scrollBarSpacer->setAttribute(Qt::WA_TranslucentBackground);
+    m_scrollBarSpacer->setFixedHeight(0);
+    addScrollBarWidget(m_scrollBarSpacer, Qt::AlignTop);
     connect(Theme::self(), &Theme::changed, viewport(), qOverload<>(&QWidget::update));
     rebuild();
+}
+
+void Sidebar::setTopInset(int px)
+{
+    if (m_topInset == px) {
+        return;
+    }
+    m_topInset = px;
+    m_scrollBarSpacer->setFixedHeight(px);
+    rebuild();
+}
+
+void Sidebar::setHeaderWidget(QWidget *header)
+{
+    m_header = header;
+    if (header) {
+        header->setParent(viewport());
+        header->show();
+    }
+    rebuild();
+}
+
+void Sidebar::placeHeader()
+{
+    if (!m_header) {
+        return;
+    }
+    for (int i = 0; i < m_model->rowCount(); ++i) {
+        if (m_model->item(i)->data(Qt::UserRole).toString() == QLatin1String("header")) {
+            const QRect r = visualRect(m_model->index(i, 0));
+            m_header->setGeometry(r.x(), r.y(), viewport()->width() - r.x(), r.height());
+            m_header->raise();
+            return;
+        }
+    }
+}
+
+void Sidebar::showEvent(QShowEvent *e)
+{
+    QListView::showEvent(e);
+    QTimer::singleShot(0, this, [this]() {
+        setCurrentId(m_current);
+    });
+}
+
+void Sidebar::updateGeometries()
+{
+    QListView::updateGeometries();
+    placeHeader();
 }
 
 void Sidebar::rebuild()
 {
     m_model->clear();
+    auto addSpacer = [this](int height, const QString &tag) {
+        auto *spacer = new QStandardItem;
+        spacer->setData(height, SpacerRole);
+        spacer->setData(tag, Qt::UserRole);
+        spacer->setFlags(Qt::NoItemFlags);
+        m_model->appendRow(spacer);
+    };
+    if (m_topInset > 0) {
+        addSpacer(m_topInset, QStringLiteral("inset"));
+    }
+    const bool header = m_header && !m_header->isHidden();
+    if (header) {
+        addSpacer(m_header->height(), QStringLiteral("header"));
+    }
     std::optional<Category> last;
+    bool gapAfterHeader = header;
     for (const PageInfo &info : PageRegistry::pages()) {
         if (info.id == m_excluded) {
             continue;
@@ -219,13 +292,14 @@ void Sidebar::rebuild()
         if (m_filtering && !m_filter.contains(info.id)) {
             continue;
         }
-        if (last && *last != info.category && !m_filtering) {
+        if ((gapAfterHeader || (last && *last != info.category)) && !m_filtering) {
             auto *gap = new QStandardItem;
             gap->setData(true, GapRole);
             gap->setFlags(Qt::NoItemFlags);
             m_model->appendRow(gap);
         }
         last = info.category;
+        gapAfterHeader = false;
         auto *item = new QStandardItem(info.name);
         item->setData(info.id, IdRole);
         item->setData(info.icon, IconRole);
@@ -235,6 +309,7 @@ void Sidebar::rebuild()
         m_model->appendRow(item);
     }
     setCurrentId(m_current);
+    placeHeader();
 }
 
 void Sidebar::setFilter(const QSet<QString> &ids, bool active)
@@ -254,7 +329,17 @@ void Sidebar::setCurrentId(const QString &id)
         if (m_model->item(i)->data(IdRole).toString() == id) {
             selectionModel()->select(m_model->index(i, 0), QItemSelectionModel::ClearAndSelect);
             setCurrentIndex(m_model->index(i, 0));
+            // Before the window is shown the viewport is tiny, and scrolling for it would
+            // leave the list scrolled; showEvent() scrolls once the size is real.
+            if (!isVisible()) {
+                return;
+            }
             scrollTo(m_model->index(i, 0));
+            // Not under the search field either.
+            const int top = visualRect(m_model->index(i, 0)).top();
+            if (top < m_topInset && verticalScrollBar()->value() > 0) {
+                verticalScrollBar()->setValue(verticalScrollBar()->value() - (m_topInset - top));
+            }
             return;
         }
     }

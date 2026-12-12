@@ -11,6 +11,7 @@ class QAction;
 class QLineEdit;
 class QStackedWidget;
 class RootFrame;
+class SearchArea;
 class SettingsPage;
 class Sidebar;
 class SidebarHandle;
@@ -63,6 +64,7 @@ private:
     SidebarHandle *m_sidebarHandle = nullptr;
     WindowButtons *m_windowButtons = nullptr;
     AccountHeader *m_account = nullptr;
+    SearchArea *m_searchArea = nullptr;
     QLineEdit *m_search = nullptr;
     Sidebar *m_sidebar = nullptr;
     QWidget *m_content = nullptr;

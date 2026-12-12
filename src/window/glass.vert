@@ -10,7 +10,7 @@ layout(std140, binding = 0) uniform Buf {
     vec4 params0;      // x = window radius, y = squircle, z = bezel, w = refraction
     vec4 params1;      // x = aberration, y = blur, z = saturation, w = highlight
     vec4 tint;         // premultiplied-free rgb + strength
-    vec4 windowBg;     // content background colour
+    vec4 windowBg;     // backdrop colour (premultiplied), what the strip fades into
     vec4 edge;         // x = edge fade strength, y = edge blur, z = strip height, w = dark
     vec4 boxes[8];     // xy = centre, zw = half size
     vec4 boxParams[8]; // x = corner radius, y = hover/pressed lift

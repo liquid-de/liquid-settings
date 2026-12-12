@@ -53,7 +53,13 @@ public:
     static constexpr int windowRadius = 16;
     static constexpr int sidebarRadius = 14;
     static constexpr int sidebarInset = 8;
-    static constexpr int toolbarHeight = 56;
+    // macOS Tahoe unified toolbar (same as Scouter): 52 px tall, the traffic lights centred
+    // in it, so the first light's centre is 26 px from the window's left and top edges.
+    static constexpr int toolbarHeight = 52;
+    static constexpr int trafficLightDiameter = 14;
+    static constexpr int trafficLightPitch = 23; // centre to centre
+    static constexpr int trafficLightInset = toolbarHeight / 2; // first centre from the left/top edge
+    static constexpr int toolbarPillHeight = 34;
     static constexpr int bottomBarHeight = 28;
 
     static constexpr int cardRadius = 10;

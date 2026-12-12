@@ -20,7 +20,7 @@ QShader loadShader(const QString &name)
     if (f.open(QIODevice::ReadOnly)) {
         return QShader::fromSerialized(f.readAll());
     }
-    qWarning("scouter: cannot load shader %s", qPrintable(name));
+    qWarning("liquid-settings: cannot load shader %s", qPrintable(name));
     return {};
 }
 
@@ -52,6 +52,19 @@ void GlassLayer::setSource(QWidget *source)
 {
     m_source = source;
     scheduleCapture();
+}
+
+void GlassLayer::setBackdropColor(std::function<QColor()> color)
+{
+    m_backdropColor = std::move(color);
+    scheduleCapture();
+}
+
+void GlassLayer::setFrost(qreal blur, qreal extraTint)
+{
+    m_blur = blur;
+    m_extraTint = extraTint;
+    update();
 }
 
 void GlassLayer::setShapes(const QList<GlassShape> &shapes)
@@ -109,7 +122,7 @@ void GlassLayer::capture()
     const qreal dpr = devicePixelRatioF();
     QImage img(QSize(qCeil(width() * dpr), qCeil(height() * dpr)), QImage::Format_RGBA8888_Premultiplied);
     img.setDevicePixelRatio(dpr);
-    img.fill(Theme::self()->windowBg());
+    img.fill(m_backdropColor ? m_backdropColor() : Theme::self()->windowBg());
 
     const QPoint origin = m_source->mapFrom(window(), mapTo(window(), QPoint(0, 0)));
     const QRect srcRect(origin, size());
@@ -219,13 +232,13 @@ void GlassLayer::render(QRhiCommandBuffer *cb)
     const bool dark = theme->isDark();
     putVec4(p, (window()->isMaximized() ? 0.0f : float(m_windowRadius)) * dpr, 2.0f, 11.0f * dpr, 9.0f * dpr);
     p += 16;
-    putVec4(p, 0.22f, 0.6f * dpr, dark ? 1.28f : 1.22f, dark ? 0.46f : 0.56f);
+    putVec4(p, 0.22f, float(m_blur) * dpr, dark ? 1.28f : 1.22f, dark ? 0.46f : 0.56f);
     p += 16;
     const QColor tint = dark ? QColor(70, 70, 74) : QColor(255, 255, 255);
-    putVec4(p, tint.redF(), tint.greenF(), tint.blueF(), dark ? 0.30f : 0.42f);
+    putVec4(p, tint.redF(), tint.greenF(), tint.blueF(), (dark ? 0.30f : 0.42f) + float(m_extraTint));
     p += 16;
-    const QColor bg = theme->windowBg();
-    putVec4(p, bg.redF(), bg.greenF(), bg.blueF(), 1.0f);
+    const QColor bg = m_backdropColor ? m_backdropColor() : theme->windowBg();
+    putVec4(p, bg.redF() * bg.alphaF(), bg.greenF() * bg.alphaF(), bg.blueF() * bg.alphaF(), bg.alphaF()); // premultiplied
     p += 16;
     putVec4(p, 0.78f, 3.0f * dpr, height() * dpr, dark ? 1.0f : 0.0f);
     p += 16;

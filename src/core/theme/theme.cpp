@@ -245,7 +245,7 @@ QString Theme::styleSheet() const
     // (Kvantum etc.) still draws dialogs and menus.
     QString s = QStringLiteral(R"(
 #LiquidContent, #LiquidPage, #LiquidPageBody { background: transparent; }
-#LiquidTitle { color: %TEXT%; font-weight: 600; font-size: 13pt; background: transparent; }
+#LiquidTitle { color: %TEXT%; font-weight: 700; font-size: 14pt; background: transparent; padding-left: 4px; }
 #LiquidHeading { color: %TEXT%; font-weight: 600; background: transparent; }
 #LiquidRowText { color: %TEXT%; background: transparent; }
 #LiquidRowSubtitle, #LiquidFootnote { color: %SEC%; background: transparent; }
@@ -254,6 +254,9 @@ QLineEdit#LiquidSearch, QLineEdit#LiquidField, QSpinBox#LiquidField, QPlainTextE
     background: %CONTROL%; border: 1px solid %CONTROLBORDER%; border-radius: 7px;
     padding: 4px 8px; color: %TEXT%; selection-background-color: %ACCENT%; }
 QLineEdit#LiquidSearch:focus, QLineEdit#LiquidField:focus { border: 2px solid %ACCENT%; padding: 3px 7px; }
+QLineEdit#LiquidGlassSearch { background: transparent; border: 2px solid transparent; border-radius: 15px;
+    padding: 0 6px 0 3px; color: %TEXT%; selection-background-color: %ACCENT%; }
+QLineEdit#LiquidGlassSearch:focus { border: 2px solid %FOCUSRING%; }
 QPushButton#LiquidButton { background: %CONTROL%; border: 1px solid %CONTROLBORDER%; border-radius: 6px;
     padding: 3px 12px; color: %TEXT%; min-height: 18px; }
 QPushButton#LiquidButton:hover { background: %HOVERCONTROL%; }
@@ -275,6 +278,9 @@ QScrollArea#LiquidPage QScrollBar::add-page, QScrollArea#LiquidPage QScrollBar::
     s.replace(QLatin1String("%TEXT%"), rgba(text()));
     s.replace(QLatin1String("%SEC%"), rgba(secondaryText()));
     s.replace(QLatin1String("%TER%"), rgba(tertiaryText()));
+    QColor ring = accent();
+    ring.setAlphaF(0.65);
+    s.replace(QLatin1String("%FOCUSRING%"), rgba(ring));
     s.replace(QLatin1String("%ACCENT%"), rgba(accent()));
     s.replace(QLatin1String("%CONTROLBORDER%"), rgba(controlBorder()));
     s.replace(QLatin1String("%HOVERCONTROL%"), rgba(m_dark ? QColor(255, 255, 255, 40) : QColor(0, 0, 0, 24)));
