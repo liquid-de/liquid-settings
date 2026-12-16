@@ -12,9 +12,11 @@
 #include <QDir>
 #include <QFileDialog>
 #include <QImage>
+#include <QMessageBox>
 #include <QMetaObject>
 #include <QPainter>
 #include <QPainterPath>
+#include <QRegularExpression>
 #include <QStandardPaths>
 
 namespace
@@ -68,7 +70,267 @@ QString accountType(int type)
 {
     return type == 1 ? i18n("Admin") : i18n("Standard");
 }
+
+// Sub-page id of the Add User page; no account name can contain "+".
+const QString addUserId = QStringLiteral("+add");
+
+QString findUser(const QString &login)
+{
+    auto msg = QDBusMessage::createMethodCall(accounts, QStringLiteral("/org/freedesktop/Accounts"), accounts, QStringLiteral("FindUserByName"));
+    msg << login;
+    const QDBusMessage reply = QDBusConnection::systemBus().call(msg, QDBus::Block, 2000);
+    if (reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().isEmpty()) {
+        return reply.arguments().constFirst().value<QDBusObjectPath>().path();
+    }
+    return {};
+}
+
+// What useradd accepts by default, and what is safe to pass to a shell.
+bool validLogin(const QString &login)
+{
+    static const QRegularExpression re(QStringLiteral("^[a-z_][a-z0-9_-]{0,31}$"));
+    return re.match(login).hasMatch();
+}
+
+// "Jöhn Appleseed" → "johnappleseed", like macOS does.
+QString suggestLogin(const QString &fullName)
+{
+    QString out;
+    for (const QChar c : fullName.normalized(QString::NormalizationForm_KD).toLower()) {
+        if ((c >= QLatin1Char('a') && c <= QLatin1Char('z')) || (c >= QLatin1Char('0') && c <= QLatin1Char('9'))) {
+            out += c;
+        }
+    }
+    while (!out.isEmpty() && out.front().isDigit()) {
+        out.remove(0, 1);
+    }
+    return out.left(32);
+}
+
 } // namespace
+
+// Reports a finished AccountsService call in `message`; true when it succeeded.
+static bool reportReply(const QDBusMessage &reply, QLabel *message)
+{
+    if (reply.type() != QDBusMessage::ErrorMessage) {
+        return true;
+    }
+    // Cancelling the polkit prompt isn't worth a message.
+    if (reply.errorName() != QLatin1String("org.freedesktop.Accounts.Error.PermissionDenied")) {
+        message->setText(i18n("Couldn't save the change: %1", reply.errorMessage()));
+    }
+    return false;
+}
+
+static PopupButton *addTypePopup(Card *card)
+{
+    PopupButton *popup = card->addPopup(i18n("Account type"), i18n("Admins can change settings for everyone and install software"));
+    popup->addItem(i18n("Standard"), 0);
+    popup->addItem(i18n("Admin"), 1);
+    return popup;
+}
+
+// Another account on this computer: type, password reset, delete.
+class UserDetailsPage : public SettingsPage
+{
+public:
+    UserDetailsPage(const QString &login, QWidget *parent)
+        : SettingsPage(parent)
+        , m_login(login)
+    {
+        m_hero = new QLabel;
+        m_hero->setAlignment(Qt::AlignHCenter);
+        addWidget(m_hero);
+
+        Card *card = addCard();
+        m_name = card->addInfo(i18n("Full name"), QString());
+        card->addInfo(i18n("Account name"), login);
+        m_home = card->addInfo(i18n("Home folder"), QString());
+        m_type = addTypePopup(card);
+        connect(m_type, &PopupButton::activated, this, [this]() {
+            apply(userCall(m_path, QStringLiteral("SetAccountType"), {m_type->currentData().toInt()}));
+        });
+        auto *password = Controls::button(i18n("Reset…"));
+        card->addRow(i18n("Password"), password, i18n("Set a new password without knowing the old one"));
+        connect(password, &QPushButton::clicked, this, [this]() {
+            // validLogin() was checked before this page was made, so the name is shell-safe.
+            Sys::runInTerminal(QStringLiteral("pkexec passwd ") + m_login);
+        });
+
+        m_delete = Controls::button(i18n("Delete User…"));
+        auto *row = Controls::hbox({m_delete});
+        static_cast<QBoxLayout *>(row->layout())->insertStretch(0);
+        addWidget(row);
+        connect(m_delete, &QPushButton::clicked, this, &UserDetailsPage::deleteUser);
+
+        m_message = addFootnote(QString());
+        addStretch();
+    }
+
+    void activated() override
+    {
+        m_path = findUser(m_login);
+        const bool exists = !m_path.isEmpty();
+        const QString realName = exists ? userProp(m_path, QStringLiteral("RealName")).toString() : QString();
+        const QString shown = realName.isEmpty() ? m_login : realName;
+        setTitle(shown);
+        m_hero->setPixmap(roundAvatar(exists ? userProp(m_path, QStringLiteral("IconFile")).toString() : QString(), shown, 88, devicePixelRatioF()));
+        m_name->setText(realName);
+        m_home->setText(exists ? userProp(m_path, QStringLiteral("HomeDirectory")).toString() : QString());
+        m_type->setCurrentData(exists ? userProp(m_path, QStringLiteral("AccountType")).toInt() : 0);
+        m_type->setEnabled(exists);
+        m_delete->setEnabled(exists);
+        m_message->setText(exists ? QString() : i18n("This user no longer exists."));
+    }
+
+private:
+    void deleteUser()
+    {
+        QMessageBox box(QMessageBox::Warning, i18n("Delete User"),
+                        i18n("Delete the account “%1”?", title()), QMessageBox::NoButton, this);
+        box.setInformativeText(i18n("Deleting the home folder removes all of this user's files. This can't be undone."));
+        QPushButton *withFiles = box.addButton(i18n("Delete Home Folder"), QMessageBox::DestructiveRole);
+        QPushButton *keepFiles = box.addButton(i18n("Keep Home Folder"), QMessageBox::AcceptRole);
+        box.addButton(QMessageBox::Cancel);
+        box.setDefaultButton(QMessageBox::Cancel);
+        box.exec();
+        if (box.clickedButton() != withFiles && box.clickedButton() != keepFiles) {
+            return;
+        }
+        const qint64 uid = userProp(m_path, QStringLiteral("Uid")).toLongLong();
+        auto msg = QDBusMessage::createMethodCall(accounts, QStringLiteral("/org/freedesktop/Accounts"), accounts, QStringLiteral("DeleteUser"));
+        msg << uid << (box.clickedButton() == withFiles);
+        msg.setInteractiveAuthorizationAllowed(true);
+        m_message->clear();
+        Sys::call(
+            msg, this,
+            [this](const QDBusMessage &reply) {
+                if (reportReply(reply, m_message)) {
+                    Q_EMIT navigateRequested(path().section(QLatin1Char('/'), 0, 0));
+                }
+            },
+            true);
+    }
+
+    void apply(const QDBusMessage &msg)
+    {
+        m_message->clear();
+        Sys::call(
+            msg, this,
+            [this](const QDBusMessage &reply) {
+                reportReply(reply, m_message);
+                activated();
+            },
+            true);
+    }
+
+    QString m_login;
+    QString m_path;
+    QLabel *m_hero;
+    QLabel *m_name;
+    QLabel *m_home;
+    PopupButton *m_type;
+    QPushButton *m_delete;
+    QLabel *m_message;
+};
+
+// Add User: name, account name and type. The password is set with passwd afterwards, so
+// this app never sees it.
+class NewUserPage : public SettingsPage
+{
+public:
+    explicit NewUserPage(QWidget *parent)
+        : SettingsPage(parent)
+    {
+        setTitle(i18n("Add User"));
+        Card *card = addCard();
+        m_fullName = Controls::field();
+        m_fullName->setMinimumWidth(220);
+        card->addRow(i18n("Full name"), m_fullName);
+        m_login = Controls::field();
+        m_login->setMinimumWidth(220);
+        card->addRow(i18n("Account name"), m_login, i18n("Used for the home folder; can't be changed later"));
+        m_type = addTypePopup(card);
+
+        connect(m_fullName, &QLineEdit::textEdited, this, [this](const QString &text) {
+            if (!m_loginEdited) {
+                m_login->setText(suggestLogin(text));
+            }
+            validate();
+        });
+        connect(m_login, &QLineEdit::textEdited, this, [this]() {
+            m_loginEdited = !m_login->text().isEmpty();
+            validate();
+        });
+
+        m_create = Controls::button(i18n("Create User"), nullptr, true);
+        auto *row = Controls::hbox({m_create});
+        static_cast<QBoxLayout *>(row->layout())->insertStretch(0);
+        addWidget(row);
+        connect(m_create, &QPushButton::clicked, this, &NewUserPage::create);
+
+        m_message = addFootnote(QString());
+        addStretch();
+    }
+
+    void activated() override
+    {
+        // A fresh form each time, not the last user's details.
+        m_fullName->clear();
+        m_login->clear();
+        m_loginEdited = false;
+        m_type->setCurrentData(0);
+        m_message->clear();
+        validate();
+        m_fullName->setFocus();
+    }
+
+private:
+    void validate()
+    {
+        const QString login = m_login->text();
+        QString problem;
+        if (!login.isEmpty() && !validLogin(login)) {
+            problem = i18n("Account names use lower-case letters, digits, “-” and “_”, start with a letter and are at most 32 characters.");
+        } else if (!login.isEmpty() && KUser(login).isValid()) {
+            problem = i18n("There's already an account named “%1”.", login);
+        }
+        m_message->setText(problem);
+        m_create->setEnabled(problem.isEmpty() && !login.isEmpty() && !m_busy);
+    }
+
+    void create()
+    {
+        const QString login = m_login->text();
+        const QString fullName = m_fullName->text().trimmed();
+        auto msg = QDBusMessage::createMethodCall(accounts, QStringLiteral("/org/freedesktop/Accounts"), accounts, QStringLiteral("CreateUser"));
+        msg << login << fullName << m_type->currentData().toInt();
+        msg.setInteractiveAuthorizationAllowed(true);
+        m_busy = true;
+        validate();
+        Sys::call(
+            msg, this,
+            [this, login](const QDBusMessage &reply) {
+                m_busy = false;
+                if (!reportReply(reply, m_message)) {
+                    validate();
+                    return;
+                }
+                // New accounts are locked until they have a password.
+                Sys::runInTerminal(QStringLiteral("pkexec passwd ") + login);
+                Q_EMIT navigateRequested(path().section(QLatin1Char('/'), 0, 0) + QLatin1Char('/') + login);
+            },
+            true);
+    }
+
+    QLineEdit *m_fullName;
+    QLineEdit *m_login;
+    PopupButton *m_type;
+    QPushButton *m_create;
+    QLabel *m_message;
+    bool m_loginEdited = false;
+    bool m_busy = false;
+};
 
 // Users & Accounts: your name, picture and password, plus the other accounts on this computer.
 // Changes go through AccountsService; polkit asks for authentication when it's needed.
@@ -126,6 +388,13 @@ public:
         });
 
         m_others = addCard(i18n("Other Users"));
+        auto *add = Controls::button(i18n("Add User…"));
+        auto *addRow = Controls::hbox({add});
+        static_cast<QBoxLayout *>(addRow->layout())->insertStretch(0);
+        addWidget(addRow);
+        connect(add, &QPushButton::clicked, this, [this]() {
+            openSubPage(addUserId);
+        });
         m_message = addFootnote(QString());
         addStretch();
     }
@@ -134,12 +403,7 @@ public:
     {
         const KUser user;
         if (m_path.isEmpty()) {
-            auto msg = QDBusMessage::createMethodCall(accounts, QStringLiteral("/org/freedesktop/Accounts"), accounts, QStringLiteral("FindUserByName"));
-            msg << user.loginName();
-            const QDBusMessage reply = QDBusConnection::systemBus().call(msg, QDBus::Block, 2000);
-            if (reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().isEmpty()) {
-                m_path = reply.arguments().constFirst().value<QDBusObjectPath>().path();
-            }
+            m_path = findUser(user.loginName());
         }
         const bool service = !m_path.isEmpty();
         const QString realName = service ? userProp(m_path, QStringLiteral("RealName")).toString() : user.property(KUser::FullName).toString();
@@ -162,6 +426,17 @@ public:
         rebuildOthers(user.loginName());
     }
 
+    SettingsPage *createSubPage(const QString &id) override
+    {
+        if (id == addUserId) {
+            return new NewUserPage(this);
+        }
+        if (validLogin(id) && KUser(id).isValid()) {
+            return new UserDetailsPage(id, this);
+        }
+        return nullptr;
+    }
+
 private:
     void rebuildOthers(const QString &me)
     {
@@ -180,6 +455,12 @@ private:
                 auto *pic = new QLabel;
                 pic->setPixmap(roundAvatar(userProp(p.path(), QStringLiteral("IconFile")).toString(), name.isEmpty() ? login : name, 28, devicePixelRatioF()));
                 row->setLeading(pic);
+                if (validLogin(login)) {
+                    row->setNavigation(true);
+                    connect(row, &Row::clicked, this, [this, login]() {
+                        openSubPage(login);
+                    });
+                }
             }
         }
         if (m_others->isEmpty()) {
@@ -249,6 +530,6 @@ LIQUID_SETTINGS_PAGE(UsersPage, [] {
     i.tint = QColor(142, 142, 147);
     i.category = Category::Account;
     i.order = 0;
-    i.keywords = {i18n("Password"), i18n("Picture"), i18n("Avatar"), i18n("Name"), i18n("Automatic login"), i18n("Users")};
+    i.keywords = {i18n("Password"), i18n("Picture"), i18n("Avatar"), i18n("Name"), i18n("Automatic login"), i18n("Users"), i18n("Add user"), i18n("Delete user"), i18n("Admin")};
     return i;
 })

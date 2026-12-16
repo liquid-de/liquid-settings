@@ -18,7 +18,7 @@ that anyone can ship.
 
 | Group | Section | What it sets |
 |---|---|---|
-| Account | **Users & Accounts** (header) | Full name, picture, automatic login (AccountsService); password via `passwd` |
+| Account | **Users & Accounts** (header) | Full name, picture, automatic login (AccountsService); password via `passwd` · other users: add, delete (keeping or removing the home folder), Standard/Admin, reset password (`pkexec passwd`) |
 | Connectivity | **Wi-Fi** | On/off, known/other networks, join, details (IP, router, DNS, signal), auto-join, metered, forget |
 | | **Bluetooth** | Power, paired devices (connect, disconnect, forget, battery), nearby devices (pair) |
 | | **Network** | Internet status, Ethernet details, VPN/WireGuard on/off |
@@ -244,7 +244,6 @@ Not in this version yet:
 - **Focus**: Do Not Disturb schedules and per-focus app rules
 - **Game Controllers**: gamepad test and mapping
 - **Sharing**: KDE Connect, remote desktop (KRdp), file sharing
-- **Users**: adding/removing users and changing account type
 - **Software Update**: Arch news before updating, pacnew/orphan handling in the app
 - **Wi-Fi**: hotspot, hidden networks, enterprise (802.1X) sign-in inside the app
 - **Liquid Dock**: magnification and position (icon size is done). The dock doesn't read these
