@@ -92,6 +92,17 @@ bool validLogin(const QString &login)
     return re.match(login).hasMatch();
 }
 
+// Someone else's regular account: what the Other Users list shows, so not yourself, root or a
+// system account. Sub-pages can be opened by path ("liquid-settings users/<name>").
+bool isOtherUser(const QString &login)
+{
+    if (!validLogin(login) || login == KUser().loginName()) {
+        return false;
+    }
+    const QString path = findUser(login);
+    return !path.isEmpty() && !userProp(path, QStringLiteral("SystemAccount")).toBool();
+}
+
 // "Jöhn Appleseed" → "johnappleseed", like macOS does.
 QString suggestLogin(const QString &fullName)
 {
@@ -294,6 +305,9 @@ private:
             problem = i18n("Account names use lower-case letters, digits, “-” and “_”, start with a letter and are at most 32 characters.");
         } else if (!login.isEmpty() && KUser(login).isValid()) {
             problem = i18n("There's already an account named “%1”.", login);
+        } else if (!login.isEmpty() && KUserGroup(login).isValid()) {
+            // useradd makes a group named like the account and refuses if it exists.
+            problem = i18n("There's already a group named “%1”; choose another account name.", login);
         }
         m_message->setText(problem);
         m_create->setEnabled(problem.isEmpty() && !login.isEmpty() && !m_busy);
@@ -431,7 +445,7 @@ public:
         if (id == addUserId) {
             return new NewUserPage(this);
         }
-        if (validLogin(id) && KUser(id).isValid()) {
+        if (isOtherUser(id)) {
             return new UserDetailsPage(id, this);
         }
         return nullptr;
