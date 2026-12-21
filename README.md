@@ -44,7 +44,13 @@ not installed, TideDrop not installed).
 
 Software Update runs `pkexec pacman -Syu`, then `yay` (with
 `--sudo pkexec`), then `flatpak update`, and updates arch-update's state files afterwards just as
-arch-update does, so the tray and the Liquid Shell top bar agree. "Update in Terminal" still
+arch-update does, so the tray and the Liquid Shell top bar agree. One failing package doesn't
+stop the rest: broken clones in yay's cache are re-cloned, a clone git can't pull (e.g. history
+rewritten on the AUR) is deleted and cloned fresh, an AUR package whose build files still can't
+be fetched (or that failed on the network) is skipped and the other AUR updates are retried,
+and Flatpak updates still run
+when the pacman upgrade fails (AUR builds are skipped then). Packages that didn't install stay
+in the update list. "Update in Terminal" still
 runs the full interactive arch-update (news, orphans, pacnew files, services to restart).
 
 The app never handles passwords. Wi-Fi passwords are asked for by Plasma's network agent,

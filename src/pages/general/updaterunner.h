@@ -31,8 +31,16 @@ public:
 
     // The AUR helper: yay if it's installed, or empty.
     static QString aurHelper();
-    // The program and arguments for one stage (public for the tests).
-    static QStringList command(Source source, const QString &aurHelper);
+    // yay's clone folder (config.json "buildDir", else ~/.cache/yay).
+    static QString aurBuildDir();
+    // The program and arguments for one stage (public for the tests). Targets: AUR packages
+    // to install by name instead of every AUR upgrade (the retry after a fetch error).
+    static QStringList command(Source source, const QString &aurHelper, const QStringList &targets = {});
+    // Deletes clones in buildDir whose .git is broken ("not a git repository"): yay would
+    // fail to pull them and stop the whole AUR update. Returns the packages it removed.
+    static QStringList repairAurCache(const QString &buildDir, const QStringList &packages);
+    // Where the AUR clones live; the tests point this at a temporary folder.
+    void setAurBuildDir(const QString &dir) { m_aurBuildDir = dir; }
 
     // Parsing, separate from the process so the tests can feed recorded output.
     void beginStage(Source source, const QStringList &packages);
@@ -64,6 +72,13 @@ private:
     QString m_explanation; // a readable version of pacman's detail lines, for the status line
     QHash<QString, QString> m_problems;
     QString m_lastErrorLine; // "failed to commit transaction (conflicting files)" etc.
+    QString aurBuildDirectory() const { return m_aurBuildDir.isEmpty() ? aurBuildDir() : m_aurBuildDir; }
+    static bool removeAurClone(const QString &buildDir, const QString &package);
+
+    QString m_aurBuildDir;
+    QHash<QString, QString> m_fetchErrors; // yay's "error fetching x: detail" in this stage
+    QStringList m_recloned; // clones deleted after a fetch error, so yay clones them fresh
+    QStringList m_aurTargets; // the AUR packages a retry installs by name
     bool m_running = false;
     bool m_allOk = true;
     bool m_cancelled = false;

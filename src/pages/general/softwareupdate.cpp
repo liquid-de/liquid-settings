@@ -427,18 +427,30 @@ private:
 
     // Same bookkeeping as arch-update's update step: clear the source's list, rebuild the
     // combined one, and switch the tray icon to "up to date" once nothing is left.
-    void stageFinished(Source source, bool ok)
+    void stageFinished(Source source, bool)
     {
-        if (!ok) {
-            return;
-        }
+        // A failed stage can still have installed some packages (yay keeps going after a
+        // failed build); drop those from arch-update's list and keep the rest.
+        bool anyDone = false;
         for (const Package &p : std::as_const(m_packages[source])) {
             if (m_runner->state(p.name) == State::Done) {
                 m_installed.prepend(p);
+                anyDone = true;
             }
         }
-        if (QFile f(stateFile(source)); !f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        if (!anyDone) {
             return;
+        }
+        QStringList left;
+        for (const QString &line : readLines(stateFile(source))) {
+            if (m_runner->state(line.section(QLatin1Char(' '), 0, 0)) != State::Done) {
+                left << line;
+            }
+        }
+        if (QFile f(stateFile(source)); !f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+            return;
+        } else if (!left.isEmpty()) {
+            f.write((left.join(QLatin1Char('\n')) + QLatin1Char('\n')).toUtf8());
         }
         QStringList all;
         for (Source s : {Source::Repo, Source::Aur, Source::Flatpak}) {

@@ -1,6 +1,9 @@
 #include "pages/general/updaterunner.h"
 
+#include <QDir>
+#include <QProcess>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 
 using State = UpdateRunner::State;
@@ -117,12 +120,109 @@ private Q_SLOTS:
         QCOMPARE(r.state(QStringLiteral("pdfcraft-bin")), State::Done);
     }
 
+    // No clone to re-clone: skip the package, retry the others.
+    void aurFetchError()
+    {
+        QTemporaryDir cache;
+        UpdateRunner r;
+        r.setAurBuildDir(cache.path());
+        r.beginStage(Source::Aur, {QStringLiteral("a"), QStringLiteral("idea"), QStringLiteral("c")});
+        r.feed(QStringLiteral(":: Checking for conflicts..."));
+        r.feed(QStringLiteral("-> error fetching idea: fatal: not a git repository (or any of the parent directories): .git"));
+        QSignalSpy finished(&r, &UpdateRunner::stageFinished);
+        r.endStage(1);
+        QCOMPARE(finished.first().at(1).toBool(), false);
+        QCOMPARE(r.state(QStringLiteral("idea")), State::Failed);
+        QVERIFY(r.problem(QStringLiteral("idea")).contains(QStringLiteral("not a git repository")));
+        // The others wait for the retry.
+        QCOMPARE(r.state(QStringLiteral("a")), State::Waiting);
+        QCOMPARE(r.state(QStringLiteral("c")), State::Waiting);
+    }
+
+    // A clone git can't pull: delete it, retry with it, and skip it only if it fails again.
+    void aurReclone()
+    {
+        QTemporaryDir cache;
+        QVERIFY(QDir(cache.path()).mkpath(QStringLiteral("idea/.git")));
+        UpdateRunner r;
+        r.setAurBuildDir(cache.path());
+        const QStringList pkgs{QStringLiteral("a"), QStringLiteral("idea")};
+        r.beginStage(Source::Aur, pkgs);
+        r.feed(QStringLiteral("-> error fetching idea: error: could not apply 1a2b3c... upgpkg: 2026.3.2-1"));
+        r.endStage(1);
+        QVERIFY(!QDir(cache.path() + QStringLiteral("/idea")).exists());
+        QCOMPARE(r.state(QStringLiteral("idea")), State::Waiting);
+        QVERIFY(r.problem(QStringLiteral("idea")).isEmpty());
+
+        // The retry clones it fresh and fails again: now it's skipped.
+        QVERIFY(QDir(cache.path()).mkpath(QStringLiteral("idea/.git")));
+        r.beginStage(Source::Aur, pkgs);
+        r.feed(QStringLiteral("-> error fetching idea: fatal: could not read from remote repository"));
+        r.endStage(1);
+        QVERIFY(QDir(cache.path() + QStringLiteral("/idea")).exists());
+        QCOMPARE(r.state(QStringLiteral("idea")), State::Failed);
+        QCOMPARE(r.state(QStringLiteral("a")), State::Waiting);
+    }
+
+    // Offline: keep the cached clone, skip the package.
+    void aurFetchNetworkError()
+    {
+        QTemporaryDir cache;
+        QVERIFY(QDir(cache.path()).mkpath(QStringLiteral("idea/.git")));
+        UpdateRunner r;
+        r.setAurBuildDir(cache.path());
+        r.beginStage(Source::Aur, {QStringLiteral("a"), QStringLiteral("idea")});
+        r.feed(QStringLiteral("-> error fetching idea: fatal: unable to access 'https://aur.archlinux.org/idea.git/': Could not resolve host: aur.archlinux.org"));
+        r.endStage(1);
+        QVERIFY(QDir(cache.path() + QStringLiteral("/idea/.git")).exists());
+        QCOMPARE(r.state(QStringLiteral("idea")), State::Failed);
+        QCOMPARE(r.state(QStringLiteral("a")), State::Waiting);
+    }
+
+    // Every package failed on the network: nothing left to retry, the stage fails.
+    void aurFetchAllFailed()
+    {
+        QTemporaryDir cache;
+        UpdateRunner r;
+        r.setAurBuildDir(cache.path());
+        r.beginStage(Source::Aur, {QStringLiteral("a")});
+        r.feed(QStringLiteral("-> error fetching a: fatal: unable to access 'https://aur.archlinux.org/a.git/': Connection timed out"));
+        r.endStage(1);
+        QCOMPARE(r.state(QStringLiteral("a")), State::Failed);
+        QVERIFY(!r.problem(QStringLiteral("a")).isEmpty());
+    }
+
+    void repairAurCache()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString root = dir.path();
+        QVERIFY(QDir(root).mkpath(QStringLiteral("broken/.git/objects")));
+        QVERIFY(QDir(root).mkpath(QStringLiteral("fresh")));
+        QVERIFY(QDir(root).mkpath(QStringLiteral("good")));
+        QProcess git;
+        git.start(QStringLiteral("git"), {QStringLiteral("init"), QStringLiteral("-q"), root + QStringLiteral("/good")});
+        QVERIFY(git.waitForFinished());
+        QCOMPARE(git.exitCode(), 0);
+
+        const QStringList removed =
+            UpdateRunner::repairAurCache(root, {QStringLiteral("broken"), QStringLiteral("fresh"), QStringLiteral("good"), QStringLiteral("missing"), QStringLiteral("../x")});
+        QCOMPARE(removed, QStringList{QStringLiteral("broken")});
+        QVERIFY(!QDir(root + QStringLiteral("/broken")).exists());
+        QVERIFY(QDir(root + QStringLiteral("/fresh")).exists());
+        QVERIFY(QDir(root + QStringLiteral("/good/.git")).exists());
+    }
+
     void commands()
     {
         QCOMPARE(UpdateRunner::command(Source::Repo, {}).mid(0, 3), (QStringList{QStringLiteral("pkexec"), QStringLiteral("pacman"), QStringLiteral("-Syu")}));
         const QStringList yay = UpdateRunner::command(Source::Aur, QStringLiteral("yay"));
         QVERIFY(yay.contains(QStringLiteral("--sudo")));
         QVERIFY(!yay.contains(QStringLiteral("sudo")));
+        QCOMPARE(yay.at(1), QStringLiteral("-Sua"));
+        const QStringList retry = UpdateRunner::command(Source::Aur, QStringLiteral("yay"), {QStringLiteral("a"), QStringLiteral("c")});
+        QCOMPARE(retry.mid(1, 3), (QStringList{QStringLiteral("-S"), QStringLiteral("--aur"), QStringLiteral("--needed")}));
+        QCOMPARE(retry.mid(retry.size() - 2), (QStringList{QStringLiteral("a"), QStringLiteral("c")}));
     }
 };
 
